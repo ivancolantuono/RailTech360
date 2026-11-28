@@ -600,76 +600,143 @@ async function clickSearchButton() {
 }
 
 // ======================================================
-// 9. ESTRAZIONE EVENTI
+// 9. ESTRAZIONE EVENTI CON TENTATIVI AUTOMATICI
 // ======================================================
 
 async function readEvents() {
+  const maxAttempts = 5;
   const collected = new Map();
-  const frameDebug = [];
+  const attemptsDebug = [];
 
-  for (const frame of page.frames()) {
-    try {
-      const result = await frame.evaluate(vehicleId => {
-        const clean = value => String(value ?? '')
-          .replace(/\u00a0/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim();
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    console.log(
+      `Estrazione eventi: tentativo ${attempt}/${maxAttempts}`
+    );
 
-        const datePattern =
-          /\b\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d{2}/;
+    const frameDebug = [];
+    let navigationError = false;
 
-        const found = [];
+    // Riacquisisce i frame ad ogni tentativo.
+    // Un frame precedente potrebbe essere stato sostituito.
+    const currentFrames = page.frames();
 
-        for (const tr of document.querySelectorAll('tr')) {
-          const cells = [
-            ...tr.querySelectorAll(':scope > td, :scope > th')
-          ].map(cell => clean(cell.innerText));
+    for (const frame of currentFrames) {
+      try {
+        const result = await frame.evaluate(vehicleId => {
+          const clean = value => String(value ?? '')
+            .replace(/\u00a0/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim();
 
-          if (cells.length < 18) continue;
+          const datePattern =
+            /\b\d{1,2}\/\d{1,2}\/\d{4}\s+\d{1,2}:\d{2}/;
 
-          const hasVehicle = cells.some(value =>
-            value.toLowerCase() === vehicleId.toLowerCase()
-          );
+          const found = [];
 
-          const hasDate = cells.some(value =>
-            datePattern.test(value)
-          );
+          for (const tr of document.querySelectorAll('tr')) {
+            const cells = [
+              ...tr.querySelectorAll(':scope > td, :scope > th')
+            ].map(cell => clean(cell.innerText));
 
-          if (hasVehicle && hasDate) {
-            found.push(cells);
+            if (cells.length < 18) continue;
+
+            const hasVehicle = cells.some(value =>
+              value.toLowerCase() === vehicleId.toLowerCase()
+            );
+
+            const hasDate = cells.some(value =>
+              datePattern.test(value)
+            );
+
+            if (hasVehicle && hasDate) {
+              found.push(cells);
+            }
           }
+
+          return {
+            url: location.href,
+            title: document.title,
+            rows: found,
+            tableCount: document.querySelectorAll('table').length
+          };
+        }, vehicleId);
+
+        frameDebug.push({
+          url: result.url,
+          title: result.title,
+          rows: result.rows.length,
+          tables: result.tableCount
+        });
+
+        for (const row of result.rows) {
+          collected.set(row.join('|'), row);
         }
 
-        return {
-          url: location.href,
-          title: document.title,
-          rows: found,
-          tableCount: document.querySelectorAll('table').length
-        };
-      }, vehicleId);
+      } catch (error) {
+        const message = error.message || String(error);
 
-      frameDebug.push({
-        url: result.url,
-        title: result.title,
-        rows: result.rows.length,
-        tables: result.tableCount
-      });
+        frameDebug.push({
+          url: frame.url(),
+          error: message
+        });
 
-      for (const row of result.rows) {
-        collected.set(row.join('|'), row);
+        if (
+          /Execution context was destroyed/i.test(message) ||
+          /Frame was detached/i.test(message) ||
+          /Target closed/i.test(message) ||
+          /Cannot find context/i.test(message)
+        ) {
+          navigationError = true;
+        }
       }
+    }
 
-    } catch (error) {
-      frameDebug.push({
-        url: frame.url(),
-        error: error.message
-      });
+    attemptsDebug.push({
+      attempt,
+      frames: frameDebug,
+      rowsFound: collected.size,
+      navigationError
+    });
+
+    console.log(
+      `Tentativo ${attempt}: ${collected.size} righe individuate.`
+    );
+
+    // Se abbiamo trovato almeno una riga, non serve riprovare.
+    if (collected.size > 0) {
+      break;
+    }
+
+    // Se non ci sono errori di navigazione, probabilmente
+    // la ricerca ha restituito realmente zero risultati.
+    if (!navigationError) {
+      console.log(
+        'Nessun errore di navigazione rilevato. Interrompo i tentativi.'
+      );
+      break;
+    }
+
+    // Se il frame è stato distrutto o sostituito,
+    // aspettiamo il caricamento e riproviamo.
+    if (attempt < maxAttempts) {
+      console.log(
+        'Frame modificato durante la lettura. Attendo e riprovo...'
+      );
+
+      await page.waitForLoadState('domcontentloaded')
+        .catch(() => {});
+
+      await page.waitForTimeout(2000);
     }
   }
 
   await saveDebug(
     `train-${train}-frames-debug.json`,
-    frameDebug
+    attemptsDebug
+  );
+
+  console.log(
+    `Estrazione completata: ${collected.size} righe totali.`
   );
 
   return [...collected.values()];
@@ -907,7 +974,10 @@ try {
 
   console.log('Pulsante Cerca premuto.');
 
-  await page.waitForTimeout(4000);
+  await page.waitForLoadState('domcontentloaded')
+    .catch(() => {});
+
+  await page.waitForTimeout(5000);
 
   // ----------------------------------------------------
   // ESTRAZIONE RISULTATI
