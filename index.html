@@ -675,10 +675,10 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 /* Telediagnostica: schede responsive, due colonne desktop e una su smartphone */
 .td-page{display:grid;gap:16px;min-width:0}
 .td-filter-card{padding:15px}
-.td-filters{display:grid;grid-template-columns:minmax(130px,.8fr) minmax(150px,1fr) minmax(220px,2fr) auto auto;gap:9px;align-items:center}
+.td-filters{display:grid;grid-template-columns:minmax(130px,.8fr) minmax(220px,2fr) auto auto;gap:9px;align-items:center}
 .td-filters select,.td-filters input{width:100%;min-width:0;min-height:42px;padding:10px 11px;border:1px solid #cbd7e5;border-radius:8px;background:#fff;color:#172337}
 .td-message{padding:11px 2px 0;color:#607086;font-size:12px}
-.td-kpis{grid-template-columns:repeat(3,minmax(0,1fr));margin:0}
+.td-kpis{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
 .td-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;min-width:0}
 .td-event-card{min-width:0;background:#fff;border:1px solid #dbe3ed;border-radius:14px;padding:16px;box-shadow:0 3px 12px rgba(30,55,85,.045);color:#172337}
 .td-event-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
@@ -1591,10 +1591,6 @@ function telediagnosticaPage(){
     <div class="card td-filter-card">
       <div class="td-filters">
         <select id="tdTrain" aria-label="Filtra per treno"><option value="">Tutti i treni</option>${Array.from({length:13},(_,i)=>`<option value="${i+101}">${i+101}</option>`).join("")}</select>
-        <select id="tdSubsystem" aria-label="Filtra per sottosistema">
-          <option value="">Tutti i sottosistemi</option>
-          <option value="Trazione">Trazione</option><option value="HVAC">HVAC</option><option value="FDE">FDE</option><option value="Pneumatica">Pneumatica</option>
-        </select>
         <input id="tdSearch" type="search" placeholder="Cerca ID, evento, descrizione, carrozza…" aria-label="Cerca eventi">
         <button class="btn primary" id="tdSearchBtn" type="button">Cerca</button>
         <button class="btn" id="tdRefreshBtn" type="button">Aggiorna</button>
@@ -1604,7 +1600,6 @@ function telediagnosticaPage(){
     <div class="grid kpis td-kpis">
       <div class="card"><div class="kpi-top">Eventi attivi <span class="kpi-icon">⚠</span></div><div class="kpi-num" id="tdTotal">—</div></div>
       <div class="card"><div class="kpi-top">Treni interessati <span class="kpi-icon">🚄</span></div><div class="kpi-num" id="tdTrains">—</div></div>
-      <div class="card"><div class="kpi-top">Velocità media <span class="kpi-icon">↗</span></div><div class="kpi-num" id="tdAvgSpeed">—</div><div class="kpi-foot">km/h degli eventi con velocità disponibile</div></div>
     </div>
     <div id="tdResults" class="td-results" aria-live="polite"></div>
   </section>`;
@@ -1625,10 +1620,8 @@ async function loadTelediagnostica(){
     const client=window.supabase.createClient(cfg.url,cfg.key);
     let query=client.from("telediagnostica_eventi").select("*").eq("status","ATTIVO").order("last_seen_at",{ascending:false}).limit(1000);
     const train=document.getElementById("tdTrain")?.value||"";
-    const subsystem=document.getElementById("tdSubsystem")?.value||"";
     const search=(document.getElementById("tdSearch")?.value||"").trim().replace(/[,%()]/g," ");
     if(train)query=query.eq("train_number",train);
-    if(subsystem)query=query.ilike("subsystem",subsystem);
     if(search)query=query.or(`event_name.ilike.%${search}%,description.ilike.%${search}%,source_event_id.ilike.%${search}%,coach.ilike.%${search}%,position.ilike.%${search}%`);
     const {data,error}=await query;
     if(error)throw error;
@@ -1636,7 +1629,6 @@ async function loadTelediagnostica(){
     document.getElementById("tdTotal").textContent=rows.length;
     document.getElementById("tdTrains").textContent=new Set(rows.map(x=>x.train_number).filter(Boolean)).size;
     const speeds=rows.map(x=>Number(x.speed_kmh)).filter(x=>Number.isFinite(x)&&x>=0);
-    document.getElementById("tdAvgSpeed").textContent=speeds.length?Math.round(speeds.reduce((a,b)=>a+b,0)/speeds.length):"—";
     if(!rows.length){
       msg.textContent="Nessun evento attivo trovato con i filtri selezionati.";
       out.innerHTML='<div class="card empty">Non ci sono eventi da visualizzare.</div>';return;
@@ -1648,7 +1640,7 @@ async function loadTelediagnostica(){
       const critical=/alta|critica|alta priorità|high|critical|1/i.test(priority);
       const speed=x.speed_kmh===null||x.speed_kmh===undefined||x.speed_kmh===""?"—":`${esc(x.speed_kmh)} km/h`;
       const details=[
-        ["Sottosistema",x.subsystem],["Processore",x.processor],["Codice errore",x.error_code],
+        ["Processore",x.processor],["Codice errore",x.error_code],
         ["Composizione",x.composition],["Inizio evento",x.start_at_raw],["Fine evento",x.end_at_raw],
         ["Durata",x.duration_seconds==null?"":`${x.duration_seconds} s`],["Prima rilevazione",tdFormatDate(x.first_seen_at)],
         ["Ultima rilevazione",tdFormatDate(x.last_seen_at)],["Ultima scansione",tdFormatDate(x.last_scan_at)]
@@ -1678,7 +1670,7 @@ async function loadTelediagnostica(){
 function initTelediagnostica(){
   document.getElementById("tdSearchBtn")?.addEventListener("click",loadTelediagnostica);
   document.getElementById("tdRefreshBtn")?.addEventListener("click",loadTelediagnostica);
-  ["tdTrain","tdSubsystem"].forEach(id=>document.getElementById(id)?.addEventListener("change",loadTelediagnostica));
+  document.getElementById("tdTrain")?.addEventListener("change",loadTelediagnostica);
   document.getElementById("tdSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")loadTelediagnostica()});
   loadTelediagnostica();
 }
