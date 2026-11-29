@@ -315,7 +315,6 @@ async function closeCriterion(name) {
 
   await page.waitForTimeout(600);
 }
-
 // ======================================================
 // 6. COMPILAZIONE DATE E SOTTOSISTEMA
 // ======================================================
@@ -399,6 +398,7 @@ async function readKnownField(fieldId) {
 
   return null;
 }
+
 // ======================================================
 // 7. COMPILAZIONE NOME PARZIALE E DESCRIZIONE PARZIALE
 // ======================================================
@@ -603,6 +603,36 @@ async function clickSearchButton() {
 // 9. ESTRAZIONE EVENTI CON TENTATIVI AUTOMATICI
 // ======================================================
 
+async function verifyEmptyResultsGrid() {
+  const expectedMessage = 'No records to display.';
+
+  for (const frame of page.frames()) {
+    try {
+      const messageVisible = await frame.evaluate(expectedMessage => {
+        const norm = value =>
+          String(value || '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toLowerCase();
+
+        return norm(document.body?.innerText || '')
+          .includes(norm(expectedMessage));
+      }, expectedMessage);
+
+      if (messageVisible) {
+        console.log(
+          'Conferma portale: "No records to display."'
+        );
+        return true;
+      }
+    } catch {
+      // Un frame non leggibile non conferma una ricerca vuota.
+    }
+  }
+
+  return false;
+}
+
 async function readEvents() {
   const maxAttempts = 5;
   const collected = new Map();
@@ -617,7 +647,6 @@ async function readEvents() {
     let navigationError = false;
 
     // Riacquisisce i frame ad ogni tentativo.
-    // Un frame precedente potrebbe essere stato sostituito.
     const currentFrames = page.frames();
 
     for (const frame of currentFrames) {
@@ -702,13 +731,10 @@ async function readEvents() {
       `Tentativo ${attempt}: ${collected.size} righe individuate.`
     );
 
-    // Se abbiamo trovato almeno una riga, non serve riprovare.
     if (collected.size > 0) {
       break;
     }
 
-    // Se non ci sono errori di navigazione, probabilmente
-    // la ricerca ha restituito realmente zero risultati.
     if (!navigationError) {
       console.log(
         'Nessun errore di navigazione rilevato. Interrompo i tentativi.'
@@ -716,8 +742,6 @@ async function readEvents() {
       break;
     }
 
-    // Se il frame è stato distrutto o sostituito,
-    // aspettiamo il caricamento e riproviamo.
     if (attempt < maxAttempts) {
       console.log(
         'Frame modificato durante la lettura. Attendo e riprovo...'
@@ -1038,7 +1062,7 @@ try {
 
   }).map(event => ({
     ...event,
-    status: 'Da validare',
+    status: 'ATTIVO',
     source: 'Telediagnostica',
     captured_at: new Date().toISOString()
   }));
@@ -1095,9 +1119,9 @@ try {
   }
 
   console.log('JSON salvati nella cartella output.');
-
-  // ----------------------------------------------------
-  // SUPABASE OPZIONALE
+    // ----------------------------------------------------
+  // SINCRONIZZAZIONE SUPABASE:
+  // SOLO EVENTI ATTUALMENTE ATTIVI
   // ----------------------------------------------------
 
   if (
@@ -1118,47 +1142,176 @@ try {
       }
     );
 
-    const payload = matches
-      .filter(event => event.event_id)
-      .map(event => ({
-        source_event_id: event.event_id,
-        vehicle: event.vehicle,
-        train_number: event.train_number,
-        composition: event.composition,
-        coach: event.coach,
-        subsystem: event.subsystem,
-        processor: event.processor,
-        error_code: event.error_code,
-        priority: event.priority,
-        event_name: event.event_name,
-        description: event.description,
-        start_at_raw: event.start_at_raw,
-        end_at_raw: event.end_at_raw,
-        duration_seconds: event.duration_seconds,
-        position: event.position,
-        speed_kmh: event.speed_kmh,
-        status: 'Da validare',
-        raw_data: event.raw_row
-      }));
+    const tableName =
+      process.env.SUPABASE_TABLE || 'telediagnostica_eventi';
 
-    if (payload.length) {
-      const { error } = await supabase
-        .from(
-          process.env.SUPABASE_TABLE ||
-          'telediagnostica_eventi'
-        )
+    const scanAt = new Date().toISOString();
+
+    // Se il portale ha restituito righe ma nessuna supera
+    // i filtri locali, non cancelliamo nulla.
+    if (rawRows.length > 0 && matches.length === 0) {
+      throw new Error(
+        'Il portale ha restituito righe, ma nessuna supera i filtri locali. ' +
+        'Sincronizzazione interrotta: nessun evento è stato cancellato.'
+      );
+    }
+
+    // Verifica identificativo di ogni evento.
+    if (
+      matches.some(event => !String(event.event_id || '').trim())
+    ) {
+      throw new Error(
+        'Almeno un evento non ha source_event_id. ' +
+        'Sincronizzazione interrotta per evitare cancellazioni errate.'
+      );
+    }
+
+    // Elimina eventuali righe duplicate restituite dal portale.
+    const uniqueMatches = [
+      ...new Map(
+        matches.map(event => [
+          String(event.event_id).trim(),
+          event
+        ])
+      ).values()
+    ];
+
+    // Legge gli eventi già presenti per questo veicolo.
+    const { data: existingRows, error: existingError } =
+      await supabase
+        .from(tableName)
+        .select('source_event_id,first_seen_at')
+        .eq('vehicle', vehicleId);
+
+    if (existingError) throw existingError;
+
+    const existingById = new Map(
+      (existingRows || []).map(row => [
+        String(row.source_event_id),
+        row.first_seen_at
+      ])
+    );
+
+    // ------------------------------------------------
+    // CASO 1: SONO PRESENTI EVENTI
+    // ------------------------------------------------
+
+    if (uniqueMatches.length > 0) {
+      const payload = uniqueMatches.map(event => {
+        const eventId = String(event.event_id).trim();
+
+        return {
+          source_event_id: eventId,
+          vehicle: event.vehicle,
+          train_number: event.train_number,
+          composition: event.composition,
+          coach: event.coach,
+          subsystem: event.subsystem,
+          processor: event.processor,
+          error_code: event.error_code,
+          priority: event.priority,
+          event_name: event.event_name,
+          description: event.description,
+          start_at_raw: event.start_at_raw,
+          end_at_raw: event.end_at_raw,
+          duration_seconds: event.duration_seconds,
+
+          // Posizione e velocità
+          position: event.position,
+          speed_kmh: event.speed_kmh,
+
+          // Stato e date
+          status: 'ATTIVO',
+          first_seen_at: existingById.get(eventId) || scanAt,
+          last_seen_at: scanAt,
+          last_scan_at: scanAt,
+
+          excluded: false,
+          raw_data: event.raw_row
+        };
+      });
+
+      // Inserisce i nuovi eventi e aggiorna quelli esistenti.
+      const { error: upsertError } = await supabase
+        .from(tableName)
         .upsert(payload, {
-          onConflict: 'vehicle,source_event_id',
-          ignoreDuplicates: true
+          onConflict: 'vehicle,source_event_id'
         });
 
-      if (error) throw error;
+      if (upsertError) throw upsertError;
 
       console.log(
-        `Salvati ${payload.length} eventi su Supabase.`
+        `Inseriti/aggiornati ${payload.length} eventi attivi su Supabase.`
+      );
+
+      // ------------------------------------------------
+      // ELIMINAZIONE EVENTI NON PIÙ PRESENTI
+      // ------------------------------------------------
+
+      const currentIds = new Set(
+        uniqueMatches.map(event =>
+          String(event.event_id).trim()
+        )
+      );
+
+      const obsoleteIds = (existingRows || [])
+        .map(row => String(row.source_event_id))
+        .filter(id => id && !currentIds.has(id));
+
+      for (let i = 0; i < obsoleteIds.length; i += 100) {
+        const batch = obsoleteIds.slice(i, i + 100);
+
+        const { error: deleteError } = await supabase
+          .from(tableName)
+          .delete()
+          .eq('vehicle', vehicleId)
+          .in('source_event_id', batch);
+
+        if (deleteError) throw deleteError;
+      }
+
+      console.log(
+        `Eliminati ${obsoleteIds.length} eventi non più presenti.`
+      );
+    }
+
+    // ------------------------------------------------
+    // CASO 2: NESSUN EVENTO TROVATO
+    // ------------------------------------------------
+
+    else {
+      // Zero risultati è valido solo se il portale mostra
+      // esplicitamente "No records to display."
+      const emptyGridConfirmed =
+        await verifyEmptyResultsGrid();
+
+      if (!emptyGridConfirmed) {
+        throw new Error(
+          'Zero eventi estratti, ma il portale non mostra ' +
+          '"No records to display.". Nessuna cancellazione eseguita.'
+        );
+      }
+
+      const { data: deletedRows, error: deleteError } =
+        await supabase
+          .from(tableName)
+          .delete()
+          .eq('vehicle', vehicleId)
+          .select('source_event_id');
+
+      if (deleteError) throw deleteError;
+
+      console.log(
+        `Scansione valida senza eventi: eliminati ${
+          (deletedRows || []).length
+        } eventi del veicolo ${vehicleId}.`
       );
     }
   }
+
+// ======================================================
+// GESTIONE ERRORI E CHIUSURA
+// ======================================================
 
 } catch (error) {
   console.error('');
