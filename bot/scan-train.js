@@ -1139,21 +1139,52 @@ try {
         raw_data: event.raw_row
       }));
 
+    
     if (payload.length) {
+      const table = process.env.SUPABASE_TABLE || 'telediagnostica_eventi';
+      const scanAt = new Date().toISOString();
+      const sourceIds = [...new Set(payload.map(event => event.source_event_id))];
+    
+      const { data: existingRows, error: readError } = await supabase
+        .from(table)
+        .select('vehicle,source_event_id,status,first_seen_at')
+        .eq('vehicle', vehicleId)
+        .in('source_event_id', sourceIds);
+    
+      if (readError) throw readError;
+    
+      const existingById = new Map(
+        (existingRows || []).map(row => [
+          String(row.source_event_id),
+          row
+        ])
+      );
+    
+      const rowsToSave = payload.map(event => {
+        const existing = existingById.get(
+          String(event.source_event_id)
+        );
+    
+        return {
+          ...event,
+          status: existing?.status ?? event.status,
+          first_seen_at: existing?.first_seen_at || scanAt,
+          last_seen_at: scanAt,
+          last_scan_at: scanAt
+        };
+      });
+    
       const { error } = await supabase
-        .from(
-          process.env.SUPABASE_TABLE ||
-          'telediagnostica_eventi'
-        )
-        .upsert(payload, {
+        .from(table)
+        .upsert(rowsToSave, {
           onConflict: 'vehicle,source_event_id',
-          ignoreDuplicates: true
+          ignoreDuplicates: false
         });
-
+    
       if (error) throw error;
-
+    
       console.log(
-        `Salvati ${payload.length} eventi su Supabase.`
+        `Inseriti/aggiornati ${rowsToSave.length} eventi su Supabase. Timestamp scansione: ${scanAt}`
       );
     }
   }
