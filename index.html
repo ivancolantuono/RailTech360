@@ -673,58 +673,59 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 @media(max-width:700px){.presence-toggle{width:34px;height:34px;padding:6px}.presence-popover{position:fixed;top:calc(70px + env(safe-area-inset-top,0px));right:12px;max-height:60vh}}
 
 
-/* Telediagnostica: dettaglio evento ordinato e leggibile */
-.td-page{display:grid;gap:16px;min-width:0}
-.td-filter-card{padding:15px}
+/* Telediagnostica: tabella compatta con dettaglio espandibile */
+.td-page{display:grid;gap:14px;min-width:0}
+.td-filter-card{padding:14px}
 .td-filters{display:grid;grid-template-columns:minmax(130px,.8fr) minmax(220px,2fr) auto auto;gap:9px;align-items:center}
 .td-filters select,.td-filters input{width:100%;min-width:0;min-height:42px;padding:10px 11px;border:1px solid #cbd7e5;border-radius:8px;background:#fff;color:#172337}
-.td-message{padding:11px 2px 0;color:#607086;font-size:12px}
+.td-message{padding:10px 2px 0;color:#607086;font-size:12px}
 .td-kpis{grid-template-columns:repeat(2,minmax(0,1fr));margin:0}
-.td-results{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;min-width:0}
-.td-event-card{min-width:0;background:#fff;border:1px solid #dbe3ed;border-radius:14px;padding:17px;box-shadow:0 3px 12px rgba(30,55,85,.045);color:#172337}
-.td-event-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;padding-bottom:14px;border-bottom:1px solid #e8edf3}
-.td-event-identity{min-width:0}
-.td-eyebrow{font-size:10px;font-weight:850;letter-spacing:.8px;color:#64748b;text-transform:uppercase}
-.td-event-titleline{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin-top:5px}
-.td-event-titleline h3{font-size:20px;line-height:1.2;margin:0;color:#172337}
-.td-event-code{font-size:12px;color:#64748b;margin-top:6px;overflow-wrap:anywhere}
-.td-status{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;padding:6px 10px;border-radius:20px;background:#fff0f0;color:#a32632;border:1px solid #f2c9cd;font-size:11px;font-weight:850}
-.td-status:before{content:"";width:7px;height:7px;border-radius:50%;background:#d6404d}
-.td-event-description{font-size:14px;line-height:1.5;color:#33465d;margin:14px 0 16px;max-width:1000px}
-.td-section{margin-top:15px}
-.td-section-title{font-size:11px;font-weight:850;letter-spacing:.65px;text-transform:uppercase;color:#64748b;margin:0 0 9px}
-.td-summary-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
-.td-summary-item{min-width:0;padding:11px 12px;background:#f5f8fc;border:1px solid #e7edf4;border-radius:10px}
-.td-summary-item span,.td-data-item span{display:block;font-size:9px;letter-spacing:.5px;text-transform:uppercase;color:#718096;font-weight:850;margin-bottom:5px}
-.td-summary-item b{display:block;font-size:14px;line-height:1.35;color:#1f344d;overflow-wrap:anywhere}
-.td-data-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:#e8edf3;border:1px solid #e8edf3;border-radius:10px;overflow:hidden}
-.td-data-item{min-width:0;background:#fff;padding:10px 12px}
-.td-data-item b{display:block;font-size:12px;line-height:1.4;color:#26394f;font-weight:650;overflow-wrap:anywhere}
-.td-raw{margin-top:15px;border:1px solid #e3e9f0;border-radius:10px;overflow:hidden}
-.td-raw summary{cursor:pointer;list-style:none;padding:12px 14px;background:#f7f9fc;color:#31506f;font-size:12px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.td-results{min-width:0}
+.td-table-wrap{width:100%;overflow-x:auto;border:1px solid #dce4ed;border-radius:12px;background:#fff}
+.td-table{width:100%;border-collapse:separate;border-spacing:0;min-width:760px;color:#24364b;font-size:12px}
+.td-table th{padding:11px 12px;text-align:left;background:#f4f7fb;color:#64748b;font-size:10px;text-transform:uppercase;letter-spacing:.55px;font-weight:850;border-bottom:1px solid #e2e8f0;white-space:nowrap}
+.td-table td{padding:12px;border-bottom:1px solid #edf1f5;vertical-align:middle}
+.td-event-row{cursor:default;transition:background .15s}
+.td-event-row:hover{background:#f8fbff}
+.td-event-row.is-open{background:#f3f7fc}
+.td-toggle-cell{width:42px;text-align:center;padding-left:8px!important;padding-right:4px!important}
+.td-expand-btn{width:27px;height:27px;border:1px solid #d6e0eb;border-radius:7px;background:#fff;color:#3e6388;font-size:16px;line-height:1;cursor:pointer}
+.td-expand-btn:hover{background:#edf4fb;border-color:#a9bfd6}
+.td-expand-btn[aria-expanded="true"]{transform:rotate(90deg);background:#eaf2fa}
+.td-main-train{font-weight:800;font-size:13px;color:#1e3550;white-space:nowrap}
+.td-subline{font-size:10px;color:#758398;margin-top:4px;overflow-wrap:anywhere}
+.td-main-event{font-weight:750;color:#263c55;max-width:360px;line-height:1.35;overflow-wrap:anywhere}
+.td-main-desc{font-size:11px;color:#6b7b8e;line-height:1.35;margin-top:4px;max-width:380px}
+.td-priority{display:inline-block;padding:4px 8px;border-radius:20px;background:#f0f4f8;color:#52657a;font-size:10px;font-weight:800;white-space:nowrap}
+.td-state{display:inline-flex;align-items:center;gap:6px;color:#a52c38;font-size:10px;font-weight:850;white-space:nowrap}
+.td-state:before{content:"";width:7px;height:7px;border-radius:50%;background:#d6404d}
+.td-detail-row{display:none}
+.td-detail-row.open{display:table-row}
+.td-detail-cell{padding:0!important;background:#f8fafc;border-bottom:1px solid #dce5ef!important}
+.td-detail-panel{padding:15px 18px 17px 58px}
+.td-detail-heading{font-size:10px;font-weight:850;letter-spacing:.65px;text-transform:uppercase;color:#66778c;margin:0 0 9px}
+.td-detail-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.td-detail-item{min-width:0;padding:9px 10px;background:#fff;border:1px solid #e7edf3;border-radius:8px}
+.td-detail-item span{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.35px;color:#8190a2;font-weight:800;margin-bottom:4px}
+.td-detail-item b{display:block;font-size:11px;line-height:1.4;color:#2e435a;font-weight:650;overflow-wrap:anywhere}
+.td-detail-description{font-size:12px;line-height:1.5;color:#334a63;background:#fff;border:1px solid #e7edf3;border-radius:8px;padding:10px 12px;margin:0 0 12px}
+.td-raw{margin-top:12px;border:1px solid #e0e7ef;border-radius:8px;overflow:hidden;background:#fff}
+.td-raw summary{cursor:pointer;list-style:none;padding:10px 12px;color:#3e5d7d;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:10px}
 .td-raw summary::-webkit-details-marker{display:none}
-.td-raw summary:after{content:"＋";font-size:16px;color:#47719b}
+.td-raw summary:after{content:"＋";font-size:15px}
 .td-raw[open] summary:after{content:"−"}
-.td-raw-content{padding:12px;background:#fff}
-.td-raw-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
-.td-raw-item{min-width:0;padding:8px 9px;background:#f8fafc;border-radius:7px}
-.td-raw-item span{display:block;color:#77869a;font-size:9px;font-weight:800;text-transform:uppercase;margin-bottom:4px;overflow-wrap:anywhere}
-.td-raw-item b{display:block;color:#33465d;font-size:11px;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}
-@media(max-width:900px){.td-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.td-filters input{grid-column:1/-1}.td-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.td-raw-grid{padding:0 10px 10px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.td-raw-item{min-width:0;padding:7px 8px;background:#f7f9fc;border-radius:6px}
+.td-raw-item span{display:block;color:#7b899a;font-size:9px;font-weight:800;margin-bottom:3px;overflow-wrap:anywhere}
+.td-raw-item b{display:block;color:#354b63;font-size:10px;font-weight:600;overflow-wrap:anywhere;white-space:pre-wrap}
+@media(max-width:900px){.td-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.td-filters input{grid-column:1/-1}.td-detail-grid,.td-raw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:700px){
- .td-page{gap:12px}.td-filter-card{padding:12px}.td-filters{grid-template-columns:minmax(0,1fr);gap:8px}
- .td-filters input{grid-column:auto}.td-filters .btn{width:100%;min-height:44px}
- .td-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .td-event-card{padding:13px;border-radius:12px}
- .td-event-head{gap:8px}.td-event-titleline h3{font-size:17px}
- .td-event-description{font-size:13px}
- .td-summary-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- .td-summary-item{padding:9px}.td-summary-item b{font-size:12px}
- .td-data-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
- .td-raw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .td-filter-card{padding:12px}.td-filters{grid-template-columns:minmax(0,1fr);gap:8px}.td-filters input{grid-column:auto}
+ .td-filters .btn{width:100%;min-height:43px}.td-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .td-table{min-width:650px}.td-table th,.td-table td{padding:10px 9px}
+ .td-detail-panel{padding:12px}.td-detail-grid,.td-raw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-@media(max-width:380px){.td-data-grid,.td-raw-grid{grid-template-columns:minmax(0,1fr)}}
-
+@media(max-width:380px){.td-detail-grid,.td-raw-grid{grid-template-columns:minmax(0,1fr)}}
 
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -1644,6 +1645,15 @@ function tdFlattenRaw(value,prefix="",depth=0,out=[]){
   }
   return out;
 }
+function tdToggleRow(button){
+  const row=button.closest("tr");
+  const detail=row?.nextElementSibling;
+  if(!detail||!detail.classList.contains("td-detail-row"))return;
+  const open=detail.classList.toggle("open");
+  row.classList.toggle("is-open",open);
+  button.setAttribute("aria-expanded",String(open));
+  button.textContent=open?"⌄":"›";
+}
 async function loadTelediagnostica(){
   const msg=document.getElementById("tdMessage"),out=document.getElementById("tdResults");
   if(!msg||!out)return;
@@ -1669,59 +1679,43 @@ async function loadTelediagnostica(){
     }
     msg.textContent=`${rows.length} eventi attivi${rows.length===1000?" (limite di 1.000 risultati)":""}.`;
     const esc=escapeHtml;
-    const item=(label,value)=>`<div class="td-data-item"><span>${esc(label)}</span><b>${esc(tdDisplayValue(value))}</b></div>`;
-    out.innerHTML=rows.map(x=>{
-      const priority=String(x.priority||"Non indicata");
-      const critical=/alta|critica|high|critical|1/i.test(priority);
-      const status=String(x.status||"ATTIVO");
-      const speed=x.speed_kmh===null||x.speed_kmh===undefined||x.speed_kmh===""?"—":`${x.speed_kmh} km/h`;
-      const summary=[
-        ["Carrozza",x.coach],["Sottosistema",x.subsystem],["Velocità",speed],["Priorità",priority]
-      ];
-      const technical=[
-        ["Veicolo",x.vehicle],["Numero treno",x.train_number],["Composizione",x.composition],
-        ["Carrozza",x.coach],["Sottosistema",x.subsystem],["Processore",x.processor],
-        ["Codice errore",x.error_code],["Nome evento",x.event_name],["Descrizione",x.description],
-        ["Posizione",x.position],["Velocità",speed],["Priorità",priority],["Stato",status]
-      ];
-      const timing=[
-        ["Inizio evento",x.start_at_raw],["Fine evento",x.end_at_raw],
-        ["Durata",x.duration_seconds==null?"":`${x.duration_seconds} secondi`],
-        ["Prima rilevazione",tdFormatDate(x.first_seen_at)],
-        ["Ultima rilevazione",tdFormatDate(x.last_seen_at)],
-        ["Ultima scansione",tdFormatDate(x.last_scan_at)]
-      ];
-      const raw=tdFlattenRaw(x.raw_data);
-      return `<article class="td-event-card">
-        <header class="td-event-head">
-          <div class="td-event-identity">
-            <div class="td-eyebrow">Evento di telediagnostica · Treno ${esc(x.train_number||x.vehicle||"—")}</div>
-            <div class="td-event-titleline"><h3>${esc(x.event_name||"Evento senza nome")}</h3></div>
-            <div class="td-event-code">ID evento: <b>${esc(x.source_event_id||"—")}</b>${x.error_code?` · Codice: <b>${esc(x.error_code)}</b>`:""}</div>
+    const cell=(label,value)=>`<div class="td-detail-item"><span>${esc(label)}</span><b>${esc(tdDisplayValue(value))}</b></div>`;
+    out.innerHTML=`<div class="td-table-wrap"><table class="td-table">
+      <thead><tr><th></th><th>Treno / ID evento</th><th>Evento</th><th>Carrozza</th><th>Posizione</th><th>Velocità</th><th>Priorità</th><th>Stato</th></tr></thead>
+      <tbody>${rows.map((x,i)=>{
+        const speed=x.speed_kmh===null||x.speed_kmh===undefined||x.speed_kmh===""?"—":`${x.speed_kmh} km/h`;
+        const priority=x.priority||"—";
+        const status=x.status||"ATTIVO";
+        const raw=tdFlattenRaw(x.raw_data);
+        const technical=[
+          ["Veicolo",x.vehicle],["Numero treno",x.train_number],["ID evento sorgente",x.source_event_id],
+          ["Composizione",x.composition],["Sottosistema",x.subsystem],["Processore",x.processor],
+          ["Codice errore",x.error_code],["Nome evento",x.event_name],["Carrozza",x.coach],
+          ["Posizione",x.position],["Velocità",speed],["Priorità",priority],["Stato",status],
+          ["Inizio evento",tdFormatDate(x.start_at_raw)],["Fine evento",tdFormatDate(x.end_at_raw)],
+          ["Durata",x.duration_seconds==null?"—":`${x.duration_seconds} secondi`],
+          ["Prima rilevazione",tdFormatDate(x.first_seen_at)],["Ultima rilevazione",tdFormatDate(x.last_seen_at)],
+          ["Ultima scansione",tdFormatDate(x.last_scan_at)]
+        ];
+        return `<tr class="td-event-row">
+          <td class="td-toggle-cell"><button class="td-expand-btn" type="button" aria-label="Mostra dettagli evento ${i+1}" aria-expanded="false" onclick="tdToggleRow(this)">›</button></td>
+          <td><div class="td-main-train">${esc(x.train_number||x.vehicle||"—")}</div><div class="td-subline">${esc(x.source_event_id||"ID non disponibile")}</div></td>
+          <td><div class="td-main-event">${esc(x.event_name||"Evento senza nome")}</div><div class="td-main-desc">${esc(x.description||"Descrizione non disponibile")}</div></td>
+          <td>${esc(x.coach||"—")}</td><td>${esc(x.position||"—")}</td><td>${esc(speed)}</td>
+          <td><span class="td-priority">${esc(priority)}</span></td><td><span class="td-state">${esc(status)}</span></td>
+        </tr>
+        <tr class="td-detail-row"><td class="td-detail-cell" colspan="8">
+          <div class="td-detail-panel">
+            <h4 class="td-detail-heading">Descrizione evento</h4>
+            <p class="td-detail-description">${esc(x.description||"Nessuna descrizione disponibile")}</p>
+            <h4 class="td-detail-heading">Dettagli tecnici e temporali</h4>
+            <div class="td-detail-grid">${technical.map(([k,v])=>cell(k,v)).join("")}</div>
+            <details class="td-raw"><summary>Dati originali del portale <span>${raw.length} campi</span></summary>
+              ${raw.length?`<div class="td-raw-grid">${raw.map(([k,v])=>`<div class="td-raw-item"><span>${esc(k)}</span><b>${esc(tdDisplayValue(v))}</b></div>`).join("")}</div>`:'<div class="td-message">Nessun dato originale aggiuntivo disponibile.</div>'}
+            </details>
           </div>
-          <span class="td-status">${esc(status)}</span>
-        </header>
-        <p class="td-event-description">${esc(x.description||"Nessuna descrizione disponibile")}</p>
-        <section class="td-section">
-          <h4 class="td-section-title">Riepilogo operativo</h4>
-          <div class="td-summary-grid">${summary.map(([k,v])=>`<div class="td-summary-item"><span>${esc(k)}</span><b>${esc(tdDisplayValue(v))}</b></div>`).join("")}</div>
-        </section>
-        <section class="td-section">
-          <h4 class="td-section-title">Dati tecnici</h4>
-          <div class="td-data-grid">${technical.map(([k,v])=>item(k,v)).join("")}</div>
-        </section>
-        <section class="td-section">
-          <h4 class="td-section-title">Cronologia evento</h4>
-          <div class="td-data-grid">${timing.map(([k,v])=>item(k,v)).join("")}</div>
-        </section>
-        <details class="td-raw">
-          <summary>Dati originali del portale <span>${raw.length} campi</span></summary>
-          <div class="td-raw-content">
-            ${raw.length?`<div class="td-raw-grid">${raw.map(([k,v])=>`<div class="td-raw-item"><span>${esc(k)}</span><b>${esc(tdDisplayValue(v))}</b></div>`).join("")}</div>`:'<div class="td-message">Nessun dato originale aggiuntivo disponibile.</div>'}
-          </div>
-        </details>
-      </article>`;
-    }).join("");
+        </td></tr>`;
+      }).join("")}</tbody></table></div>`;
   }catch(err){
     msg.textContent="Errore nel caricamento: "+(err.message||String(err));
     out.innerHTML='<div class="notice">Verifica la configurazione Supabase e i permessi SELECT (RLS) della tabella telediagnostica_eventi.</div>';
