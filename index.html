@@ -1688,14 +1688,14 @@ async function loadTelediagnostica(){
         const status=x.status||"ATTIVO";
         const raw=tdFlattenRaw(x.raw_data);
         const technical=[
-          ["Veicolo",x.vehicle],["Numero treno",x.train_number],["ID evento sorgente",x.source_event_id],
-          ["Composizione",x.composition],["Sottosistema",x.subsystem],["Processore",x.processor],
-          ["Codice errore",x.error_code],["Nome evento",x.event_name],["Carrozza",x.coach],
-          ["Posizione",x.position],["Velocità",speed],["Priorità",priority],["Stato",status],
-          ["Inizio evento",tdFormatDate(x.start_at_raw)],["Fine evento",tdFormatDate(x.end_at_raw)],
-          ["Durata",x.duration_seconds==null?"—":`${x.duration_seconds} secondi`],
-          ["Prima rilevazione",tdFormatDate(x.first_seen_at)],["Ultima rilevazione",tdFormatDate(x.last_seen_at)],
-          ["Ultima scansione",tdFormatDate(x.last_scan_at)]
+          ["Numero treno",x.train_number],
+          ["Codice errore",x.error_code],
+          ["Inizio evento",tdFormatDate(x.start_at_raw)],
+          ["Fine evento",tdFormatDate(x.end_at_raw)],
+          ["Prima rilevazione",tdFormatDate(x.first_seen_at)],
+          ["Ultima rilevazione",tdFormatDate(x.last_seen_at)],
+          ["Ultima scansione",tdFormatDate(x.last_scan_at)],
+          ["Durata",x.duration_seconds==null?"—":`${x.duration_seconds} secondi`]
         ];
         return `<tr class="td-event-row">
           <td class="td-toggle-cell"><button class="td-expand-btn" type="button" aria-label="Mostra dettagli evento ${i+1}" aria-expanded="false" onclick="tdToggleRow(this)">›</button></td>
@@ -1708,7 +1708,7 @@ async function loadTelediagnostica(){
           <div class="td-detail-panel">
             <h4 class="td-detail-heading">Descrizione evento</h4>
             <p class="td-detail-description">${esc(x.description||"Nessuna descrizione disponibile")}</p>
-            <h4 class="td-detail-heading">Dettagli tecnici e temporali</h4>
+            <h4 class="td-detail-heading">Riepilogo evento</h4>
             <div class="td-detail-grid">${technical.map(([k,v])=>cell(k,v)).join("")}</div>
             <details class="td-raw"><summary>Dati originali del portale <span>${raw.length} campi</span></summary>
               ${raw.length?`<div class="td-raw-grid">${raw.map(([k,v])=>`<div class="td-raw-item"><span>${esc(k)}</span><b>${esc(tdDisplayValue(v))}</b></div>`).join("")}</div>`:'<div class="td-message">Nessun dato originale aggiuntivo disponibile.</div>'}
