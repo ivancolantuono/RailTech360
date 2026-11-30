@@ -708,6 +708,12 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 .td-detail-item{min-width:0;padding:9px 10px;background:#fff;border:1px solid #e7edf3;border-radius:8px}
 .td-detail-item span{display:block;font-size:9px;text-transform:uppercase;letter-spacing:.35px;color:#8190a2;font-weight:800;margin-bottom:4px}
 .td-detail-item b{display:block;font-size:11px;line-height:1.4;color:#2e435a;font-weight:650;overflow-wrap:anywhere}
+.td-detail-item.td-time-highlight{background:#edf5ff;border-color:#c9def5}
+.td-detail-item.td-time-highlight span{color:#416b96}
+.td-detail-item.td-time-highlight b{color:#174a7b;font-weight:800}
+.td-detail-item.td-duration-highlight{background:#eef8f1;border-color:#cce7d3}
+.td-detail-item.td-duration-highlight span{color:#477653}
+.td-detail-item.td-duration-highlight b{color:#246438;font-weight:850}
 .td-detail-description{font-size:12px;line-height:1.5;color:#334a63;background:#fff;border:1px solid #e7edf3;border-radius:8px;padding:10px 12px;margin:0 0 12px}
 .td-raw{margin-top:12px;border:1px solid #e0e7ef;border-radius:8px;overflow:hidden;background:#fff}
 .td-raw summary{cursor:pointer;list-style:none;padding:10px 12px;color:#3e5d7d;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -722,8 +728,11 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 @media(max-width:700px){
  .td-filter-card{padding:12px}.td-filters{grid-template-columns:minmax(0,1fr);gap:8px}.td-filters input{grid-column:auto}
  .td-filters .btn{width:100%;min-height:43px}.td-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
- .td-table{min-width:650px}.td-table th,.td-table td{padding:10px 9px}
- .td-detail-panel{padding:12px}.td-detail-grid,.td-raw-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .td-table{min-width:680px}.td-table th,.td-table td{padding:10px 9px}
+ .td-table-wrap{border-radius:9px;-webkit-overflow-scrolling:touch}
+ .td-detail-panel{padding:12px}.td-detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .td-detail-item{padding:9px 8px}.td-detail-item b{font-size:11px;overflow-wrap:anywhere}
+ .td-detail-item.td-time-highlight{grid-column:span 1}
 }
 @media(max-width:380px){.td-detail-grid,.td-raw-grid{grid-template-columns:minmax(0,1fr)}}
 
@@ -1679,14 +1688,13 @@ async function loadTelediagnostica(){
     }
     msg.textContent=`${rows.length} eventi attivi${rows.length===1000?" (limite di 1.000 risultati)":""}.`;
     const esc=escapeHtml;
-    const cell=(label,value)=>`<div class="td-detail-item"><span>${esc(label)}</span><b>${esc(tdDisplayValue(value))}</b></div>`;
+    const cell=(label,value)=>{const cls=["Prima rilevazione","Ultima rilevazione","Ultima scansione"].includes(label)?" td-time-highlight":label==="Durata"?" td-duration-highlight":"";return `<div class="td-detail-item${cls}"><span>${esc(label)}</span><b>${esc(tdDisplayValue(value))}</b></div>`;};
     out.innerHTML=`<div class="td-table-wrap"><table class="td-table">
-      <thead><tr><th></th><th>Treno / ID evento</th><th>Evento</th><th>Carrozza</th><th>Posizione</th><th>Velocità</th><th>Priorità</th><th>Stato</th></tr></thead>
+      <thead><tr><th></th><th>Treno / ID evento</th><th>Evento</th><th>Carrozza</th><th>Posizione</th><th>Velocità</th><th>Priorità</th><th>Durata</th></tr></thead>
       <tbody>${rows.map((x,i)=>{
         const speed=x.speed_kmh===null||x.speed_kmh===undefined||x.speed_kmh===""?"—":`${x.speed_kmh} km/h`;
         const priority=x.priority||"—";
         const status=x.status||"ATTIVO";
-        const raw=tdFlattenRaw(x.raw_data);
         const technical=[
           ["Numero treno",x.train_number],
           ["Codice errore",x.error_code],
@@ -1702,17 +1710,14 @@ async function loadTelediagnostica(){
           <td><div class="td-main-train">${esc(x.train_number||x.vehicle||"—")}</div><div class="td-subline">${esc(x.source_event_id||"ID non disponibile")}</div></td>
           <td><div class="td-main-event">${esc(x.event_name||"Evento senza nome")}</div><div class="td-main-desc">${esc(x.description||"Descrizione non disponibile")}</div></td>
           <td>${esc(x.coach||"—")}</td><td>${esc(x.position||"—")}</td><td>${esc(speed)}</td>
-          <td><span class="td-priority">${esc(priority)}</span></td><td><span class="td-state">${esc(status)}</span></td>
+          <td><span class="td-priority">${esc(priority)}</span></td><td><span class="td-priority">${esc(x.duration_seconds==null?"—":`${x.duration_seconds} s`)}</span></td>
         </tr>
-        <tr class="td-detail-row"><td class="td-detail-cell" colspan="8">
+        <tr class="td-detail-row"><td class="td-detail-cell" colspan="7">
           <div class="td-detail-panel">
             <h4 class="td-detail-heading">Descrizione evento</h4>
             <p class="td-detail-description">${esc(x.description||"Nessuna descrizione disponibile")}</p>
             <h4 class="td-detail-heading">Riepilogo evento</h4>
             <div class="td-detail-grid">${technical.map(([k,v])=>cell(k,v)).join("")}</div>
-            <details class="td-raw"><summary>Dati originali del portale <span>${raw.length} campi</span></summary>
-              ${raw.length?`<div class="td-raw-grid">${raw.map(([k,v])=>`<div class="td-raw-item"><span>${esc(k)}</span><b>${esc(tdDisplayValue(v))}</b></div>`).join("")}</div>`:'<div class="td-message">Nessun dato originale aggiuntivo disponibile.</div>'}
-            </details>
           </div>
         </td></tr>`;
       }).join("")}</tbody></table></div>`;
