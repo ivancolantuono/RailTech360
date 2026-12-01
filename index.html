@@ -1871,7 +1871,9 @@ async function loadTelediagnosticaScanStatus(){
     const latest=runs[0];
     const label=tdScanStatusLabel(latest.status,latest.conclusion);
     const active=latest.status==="queued"||latest.status==="in_progress";
+    const scanDate=latest.run_started_at||latest.created_at;
     let summary=`Stato scansione: ${label}`;
+    if(scanDate)summary+=` · Ultima scansione: ${tdFormatDate(scanDate)}`;
     if(latest.conclusion==="failure"&&data.failed_job){
       const failed=data.failed_job;
       const trainMatch=String(failed.name||"").match(/\((10[1-9]|11[0-3])\)/);
