@@ -1718,7 +1718,6 @@ function telediagnosticaPage(){
         <button class="btn" id="tdRefreshBtn" type="button">Aggiorna</button>
       </div>
       <div class="td-run-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
-        <label for="tdRunTrain" style="font-size:12px;font-weight:700;color:var(--muted)">Avvia scansione bot</label>
         <select id="tdRunTrain" aria-label="Seleziona treno da scansionare" style="min-width:170px">
           <option value="ALL">Tutti i treni (101–113)</option>
           ${Array.from({length:13},(_,i)=>`<option value="${i+101}">ETR1000 · ${i+101}</option>`).join("")}
