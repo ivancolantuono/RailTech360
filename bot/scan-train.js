@@ -1116,28 +1116,68 @@ try {
       }
     );
 
-    const payload = matches
-      .filter(event => event.event_id)
-      .map(event => ({
-        source_event_id: event.event_id,
-        vehicle: event.vehicle,
-        train_number: event.train_number,
-        composition: event.composition,
-        coach: event.coach,
-        subsystem: event.subsystem,
-        processor: event.processor,
-        error_code: event.error_code,
-        priority: event.priority,
-        event_name: event.event_name,
-        description: event.description,
-        start_at_raw: event.start_at_raw,
-        end_at_raw: event.end_at_raw,
-        duration_seconds: event.duration_seconds,
-        position: event.position,
-        speed_kmh: event.speed_kmh,
-        status: 'Da validare',
-        raw_data: event.raw_row
-      }));
+    // RAGGRUPPAMENTO EVENTI: MANTIENE SEMPRE LA RIGA PIÙ AGGIORNATA
+    const latestById = new Map();
+
+    for (const event of matches) {
+      if (!event.event_id) continue;
+
+      const id = String(event.event_id);
+
+      const currentEnd = parseItalianDate(event.end_at_raw)?.getTime() ?? -1;
+      const currentStart = parseItalianDate(event.start_at_raw)?.getTime() ?? -1;
+
+      const previous = latestById.get(id);
+
+      if (!previous) {
+        latestById.set(id, {
+          event,
+          endTime: currentEnd,
+          startTime: currentStart
+        });
+        continue;
+      }
+
+      // Prima confronta la fine evento, poi l'inizio evento.
+      if (
+        currentEnd > previous.endTime ||
+        (
+          currentEnd === previous.endTime &&
+          currentStart > previous.startTime
+        )
+      ) {
+        latestById.set(id, {
+          event,
+          endTime: currentEnd,
+          startTime: currentStart
+        });
+      }
+    }
+
+    const payload = [...latestById.values()].map(({ event }) => ({
+      source_event_id: event.event_id,
+      vehicle: event.vehicle,
+      train_number: event.train_number,
+      composition: event.composition,
+      coach: event.coach,
+      subsystem: event.subsystem,
+      processor: event.processor,
+      error_code: event.error_code,
+      priority: event.priority,
+      event_name: event.event_name,
+      description: event.description,
+      start_at_raw: event.start_at_raw,
+      end_at_raw: event.end_at_raw,
+      duration_seconds: event.duration_seconds,
+      position: event.position,
+      speed_kmh: event.speed_kmh,
+      status: 'Da validare',
+      raw_data: event.raw_row
+    }));
+
+    console.log(
+      `Deduplicazione completata: ${matches.length} righe iniziali, ${payload.length} eventi univoci.`
+    );
 
     
     if (payload.length) {
