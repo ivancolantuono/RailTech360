@@ -1717,6 +1717,15 @@ function telediagnosticaPage(){
         <button class="btn primary" id="tdSearchBtn" type="button">Cerca</button>
         <button class="btn" id="tdRefreshBtn" type="button">Aggiorna</button>
       </div>
+      <div class="td-run-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
+        <label for="tdRunTrain" style="font-size:12px;font-weight:700;color:var(--muted)">Avvia scansione bot</label>
+        <select id="tdRunTrain" aria-label="Seleziona treno da scansionare" style="min-width:170px">
+          <option value="ALL">Tutti i treni (101–113)</option>
+          ${Array.from({length:13},(_,i)=>`<option value="${i+101}">ETR1000 · ${i+101}</option>`).join("")}
+        </select>
+        <button class="btn primary" id="tdRunBtn" type="button">▶ Avvia scansione</button>
+        <span id="tdRunMessage" class="muted tiny" role="status">Avvio manuale tramite GitHub Actions.</span>
+      </div>
       <div id="tdMessage" class="td-message" role="status">Caricamento eventi Telediagnostica…</div>
     </div>
     <div class="grid kpis td-kpis">
@@ -1819,9 +1828,42 @@ async function loadTelediagnostica(){
     out.innerHTML='<div class="notice">Verifica la configurazione Supabase e i permessi SELECT (RLS) della tabella telediagnostica_eventi.</div>';
   }
 }
+async function startTelediagnosticaScan(){
+  const button=document.getElementById("tdRunBtn");
+  const message=document.getElementById("tdRunMessage");
+  const train=document.getElementById("tdRunTrain")?.value||"ALL";
+  if(!button||!message)return;
+  button.disabled=true;
+  button.textContent="Invio richiesta…";
+  message.textContent="Verifica sessione e collegamento GitHub…";
+  message.style.color="var(--muted)";
+  try{
+    const cfg=getSupabaseConfig();
+    if(!window.supabase||!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase non disponibile.");
+    const client=window.supabase.createClient(cfg.url,cfg.key);
+    const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
+    const {data,error}=await client.functions.invoke("telediagnostica-dispatch",{body:{train}});
+    if(error)throw error;
+    if(!data?.success)throw new Error(data?.error||"GitHub non ha accettato la richiesta.");
+    message.textContent=data.message+" Segui l'esecuzione in GitHub Actions.";
+    message.style.color="var(--green)";
+    toast("Richiesta di scansione inviata.");
+  }catch(err){
+    const detail=err?.context?.error||err?.message||String(err);
+    message.textContent="Avvio non riuscito: "+detail;
+    message.style.color="var(--red)";
+    toast("Impossibile avviare la scansione.");
+  }finally{
+    button.disabled=false;
+    button.textContent="▶ Avvia scansione";
+  }
+}
 function initTelediagnostica(){
   document.getElementById("tdSearchBtn")?.addEventListener("click",loadTelediagnostica);
   document.getElementById("tdRefreshBtn")?.addEventListener("click",loadTelediagnostica);
+  document.getElementById("tdRunBtn")?.addEventListener("click",startTelediagnosticaScan);
   document.getElementById("tdTrain")?.addEventListener("change",loadTelediagnostica);
   document.getElementById("tdSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")loadTelediagnostica()});
   loadTelediagnostica();
