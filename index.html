@@ -1724,22 +1724,9 @@ function telediagnosticaPage(){
           ${Array.from({length:13},(_,i)=>`<option value="${i+101}">ETR1000 · ${i+101}</option>`).join("")}
         </select>
         <button class="btn primary" id="tdRunBtn" type="button">▶ Avvia scansione</button>
-        <span id="tdRunMessage" class="muted tiny" role="status">Avvio manuale tramite GitHub Actions.</span>
+        <span id="tdRunMessage" class="muted tiny" role="status" style="font-weight:700">Stato scansione: verifica…</span>
       </div>
       <div id="tdMessage" class="td-message" role="status">Caricamento eventi Telediagnostica…</div>
-    </div>
-    <div class="card td-monitor-card" style="margin-top:16px">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
-        <div>
-          <h3 style="margin:0">Monitoraggio scansioni</h3>
-          <div class="muted tiny" style="margin-top:4px">Stato delle esecuzioni GitHub Actions</div>
-        </div>
-        <button class="btn" id="tdMonitorRefresh" type="button">↻ Aggiorna stato</button>
-      </div>
-      <div id="tdMonitorSummary" class="td-message" role="status" style="margin-top:12px">Lettura stato scansioni…</div>
-      <div id="tdMonitorJobs" style="margin-top:10px"></div>
-      <div id="tdMonitorHistory" style="margin-top:12px"></div>
-      <div class="muted tiny" style="margin-top:10px">Aggiornamento automatico ogni 30 secondi. Lo stato viene letto direttamente da GitHub Actions.</div>
     </div>
     <div class="grid kpis td-kpis">
       <div class="card"><div class="kpi-top">Eventi attivi <span class="kpi-icon">⚠</span></div><div class="kpi-num" id="tdTotal">—</div></div>
@@ -1854,11 +1841,8 @@ function tdScanStatusLabel(status,conclusion){
   return status||"Non disponibile";
 }
 async function loadTelediagnosticaScanStatus(){
-  const summary=document.getElementById("tdMonitorSummary");
-  const jobsBox=document.getElementById("tdMonitorJobs");
-  const history=document.getElementById("tdMonitorHistory");
-  if(!summary||!jobsBox||!history)return;
-  summary.textContent="Aggiornamento stato da GitHub Actions…";
+  const statusEl=document.getElementById("tdRunMessage");
+  if(!statusEl)return;
   try{
     const cfg=getSupabaseConfig();
     if(!window.supabase||!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase non disponibile.");
@@ -1868,45 +1852,23 @@ async function loadTelediagnosticaScanStatus(){
     if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
     const {data,error}=await client.functions.invoke("telediagnostica-dispatch",{method:"GET"});
     if(error)throw error;
-    if(!data?.success)throw new Error(data?.error||"Impossibile leggere lo stato delle scansioni.");
+    if(!data?.success)throw new Error(data?.error||"Stato non disponibile.");
     const runs=data.runs||[];
     if(!runs.length){
-      summary.textContent="Nessuna scansione trovata su GitHub Actions.";
-      jobsBox.innerHTML="";
-      history.innerHTML="";
+      statusEl.textContent="Stato scansione: nessuna esecuzione";
+      statusEl.style.color="var(--muted)";
       return;
     }
     const latest=runs[0];
     const label=tdScanStatusLabel(latest.status,latest.conclusion);
     const active=latest.status==="queued"||latest.status==="in_progress";
-    const color=active?"#9a6700":latest.conclusion==="success"?"#137547":latest.conclusion==="failure"?"#b42332":"#53657b";
-    const background=active?"#fff4d6":latest.conclusion==="success"?"#e2f6eb":latest.conclusion==="failure"?"#ffeaec":"#edf2f7";
-    summary.innerHTML=`<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-      <span style="display:inline-flex;padding:5px 10px;border-radius:20px;background:${background};color:${color};font-weight:750;font-size:12px">${escapeHtml(label)}</span>
-      <b>${escapeHtml(latest.display_title||latest.name||"Scansione Telediagnostica")}</b>
-    </div>
-    <div class="muted tiny" style="margin-top:7px">Avvio: ${escapeHtml(tdFormatDate(latest.run_started_at||latest.created_at))} · Run #${escapeHtml(latest.run_number)}</div>
-    <div style="margin-top:7px"><a href="${escapeHtml(latest.html_url||"https://github.com/ivancolantuono/RailTech360/actions")}" target="_blank" rel="noopener noreferrer">Apri esecuzione su GitHub Actions ↗</a></div>`;
-    const jobs=data.latest_jobs||[];
-    jobsBox.innerHTML=jobs.length?`<div style="font-weight:750;font-size:13px;margin-bottom:7px">Dettaglio attività dell'ultima esecuzione</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px">
-      ${jobs.map(job=>{
-        const jobLabel=tdScanStatusLabel(job.status,job.conclusion);
-        return `<div style="padding:10px 11px;border:1px solid var(--line);border-radius:9px;background:var(--panel)">
-          <div style="font-size:12px;font-weight:700">${escapeHtml(job.name)}</div>
-          <div class="muted tiny" style="margin-top:4px">${escapeHtml(jobLabel)}</div>
-        </div>`;
-      }).join("")}</div>`:active?'<div class="muted tiny">I dettagli delle attività saranno disponibili tra pochi istanti.</div>':"";
-    history.innerHTML=`<div style="font-weight:750;font-size:13px;margin-bottom:7px">Ultime scansioni</div>
-      <div style="display:grid;gap:6px">
-      ${runs.slice(0,8).map(run=>`<div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0;border-top:1px solid var(--line);font-size:12px">
-        <span>${escapeHtml(run.display_title||run.name||"Scansione")}</span>
-        <span class="muted">${escapeHtml(tdScanStatusLabel(run.status,run.conclusion))} · ${escapeHtml(tdFormatDate(run.created_at))}</span>
-      </div>`).join("")}</div>`;
+    statusEl.textContent=`Stato scansione: ${label}${latest.run_started_at||latest.created_at?" · "+tdFormatDate(latest.run_started_at||latest.created_at):""}`;
+    statusEl.style.color=active?"#9a6700":latest.conclusion==="success"?"#137547":latest.conclusion==="failure"?"#b42332":"var(--muted)";
+    statusEl.title=latest.display_title||latest.name||"Scansione Telediagnostica";
   }catch(err){
-    summary.textContent="Monitoraggio non disponibile: "+(err?.message||String(err));
-    jobsBox.innerHTML="";
-    history.innerHTML="";
+    statusEl.textContent="Stato scansione non disponibile";
+    statusEl.style.color="var(--muted)";
+    statusEl.title=err?.message||String(err);
   }
 }
 async function startTelediagnosticaScan(){
@@ -1928,8 +1890,9 @@ async function startTelediagnosticaScan(){
     const {data,error}=await client.functions.invoke("telediagnostica-dispatch",{body:{train}});
     if(error)throw error;
     if(!data?.success)throw new Error(data?.error||"GitHub non ha accettato la richiesta.");
-    message.textContent=data.message+" Segui l'esecuzione in GitHub Actions.";
-    message.style.color="var(--green)";
+    message.textContent="Stato scansione: richiesta inviata · In coda";
+    message.style.color="#9a6700";
+    setTimeout(loadTelediagnosticaScanStatus,2500);
     toast("Richiesta di scansione inviata.");
   }catch(err){
     const detail=err?.context?.error||err?.message||String(err);
@@ -1945,15 +1908,14 @@ function initTelediagnostica(){
   document.getElementById("tdSearchBtn")?.addEventListener("click",loadTelediagnostica);
   document.getElementById("tdRefreshBtn")?.addEventListener("click",loadTelediagnostica);
   document.getElementById("tdRunBtn")?.addEventListener("click",startTelediagnosticaScan);
-  document.getElementById("tdMonitorRefresh")?.addEventListener("click",loadTelediagnosticaScanStatus);
   document.getElementById("tdTrain")?.addEventListener("change",loadTelediagnostica);
   document.getElementById("tdSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")loadTelediagnostica()});
   loadTelediagnostica();
   loadTelediagnosticaScanStatus();
   if(window.__tdMonitorTimer)clearInterval(window.__tdMonitorTimer);
   window.__tdMonitorTimer=setInterval(()=>{
-    if(document.getElementById("tdMonitorSummary"))loadTelediagnosticaScanStatus();
-  },30000);
+    if(document.getElementById("tdRunMessage"))loadTelediagnosticaScanStatus();
+  },15000);
 }
 
 function render(){document.getElementById("crumbCurrent").textContent=pages[currentPage];document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===currentPage));const activeGroup={cercaComponente:"magazzino",catalogoRicambi:"magazzino",openitem:"openitem",archivioScadenze:"scadenze",ricercaPdf:"scadenze",sensori:"diagnostica",fde:"diagnostica",ccm:"diagnostica",mcm:"diagnostica",lcm:"diagnostica"}[currentPage];document.querySelectorAll("#nav details.nav-group").forEach(g=>{g.open=g.dataset.group===activeGroup});const f={cercaComponente:cercaComponentePage,catalogoRicambi:()=>ricercaPdfPage(true),openitem:openitemPage,archivioScadenze:archivioScadenzePage,ricercaPdf:ricercaPdfPage,sensori:sensoriPage,fde:fdePage,ccm:ccmPage,mcm:mcmPage,lcm:lcmPage,telediagnostica:telediagnosticaPage};dropboxPdfSearchSource=currentPage==="catalogoRicambi"?"catalogo":"scadenze";if(currentPage==="catalogoRicambi"){dropboxCurrentPath=null;dropboxPathHistory=[];}content.innerHTML=f[currentPage]();if(currentPage==="archivioScadenze"||currentPage==="ricercaPdf"||currentPage==="catalogoRicambi")initDropboxBrowser();if(currentPage==="telediagnostica")initTelediagnostica();const s=document.getElementById("globalSearch");if(s)s.addEventListener("input",()=>{let q=s.value.toLowerCase();document.querySelectorAll("tbody tr").forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?"":"none")})}
