@@ -1871,7 +1871,14 @@ async function loadTelediagnosticaScanStatus(){
     const latest=runs[0];
     const label=tdScanStatusLabel(latest.status,latest.conclusion);
     const active=latest.status==="queued"||latest.status==="in_progress";
-    statusEl.textContent=`Stato scansione: ${label}${latest.run_started_at||latest.created_at?" · "+tdFormatDate(latest.run_started_at||latest.created_at):""}`;
+    let summary=`Stato scansione: ${label}`;
+    if(latest.conclusion==="failure"&&data.failed_job){
+      const failed=data.failed_job;
+      const trainMatch=String(failed.name||"").match(/\((10[1-9]|11[0-3])\)/);
+      const trainLabel=trainMatch?`treno ${trainMatch[1]}`:String(failed.name||"job");
+      summary+=` · ${trainLabel}: ${failed.reason||"scansione non riuscita"}`;
+    }
+    statusEl.textContent=summary;
     statusEl.style.color=active?"#9a6700":latest.conclusion==="success"?"#137547":latest.conclusion==="failure"?"#b42332":"var(--muted)";
     statusEl.title=latest.display_title||latest.name||"Scansione Telediagnostica";
   }catch(err){
