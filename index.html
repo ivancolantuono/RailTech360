@@ -845,15 +845,6 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 }
 
 
-
-/* Open Item: storico lavorazioni leggibile, una voce per riga con pallino e data */
-.oi-work-history{display:flex;flex-direction:column;gap:9px;min-width:180px;padding:2px 0}
-.oi-work-history-item{display:flex;align-items:flex-start;gap:8px;line-height:1.4}
-.oi-work-history-dot{color:#2382d8;font-size:19px;line-height:1;flex:0 0 10px;margin-top:1px}
-.oi-work-history-content{min-width:0;overflow-wrap:anywhere}
-.oi-work-history-date{display:block;color:#718096;font-size:11px;font-weight:750;margin-bottom:2px}
-.oi-work-history-text{white-space:normal;color:inherit;font-size:12px}
-
 /* Open Item: registro lavorazioni multiple */
 @media(max-width:700px){.oi-work-entry{grid-template-columns:minmax(0,1fr) auto!important}.oi-work-entry .field:nth-child(2){grid-column:1/-1;grid-row:2}.oi-work-entry .oi-work-remove{grid-column:2;grid-row:1;margin-top:22px!important}}
 </style>
@@ -1883,9 +1874,7 @@ async function loadTelediagnosticaScanStatus(){
     const latest=runs[0];
     const label=tdScanStatusLabel(latest.status,latest.conclusion);
     const active=latest.status==="queued"||latest.status==="in_progress";
-    const scanDate=latest.run_started_at||latest.created_at||latest.updated_at;
     let summary=`Stato scansione: ${label}`;
-    if(scanDate)summary+=` · Ultima scansione: ${tdFormatDate(scanDate)}`;
     if(latest.conclusion==="failure"&&data.failed_job){
       const failed=data.failed_job;
       const trainMatch=String(failed.name||"").match(/\((10[1-9]|11[0-3])\)/);
@@ -2032,27 +2021,6 @@ function clearOpenItemFilters(){
   });
   renderOpenItemsFiltered();
 }
-function oiRenderWorkHistory(value){
-  const raw=String(value||"").trim();
-  if(!raw)return '<span class="muted">—</span>';
-  const marker=/\[(\d{4}-\d{2}-\d{2})\]\s*/g;
-  const found=[...raw.matchAll(marker)];
-  const items=[];
-  if(found.length){
-    const legacy=raw.slice(0,found[0].index).trim();
-    if(legacy)items.push({date:"",text:legacy});
-    found.forEach((m,i)=>{
-      const end=i+1<found.length?found[i+1].index:raw.length;
-      const text=raw.slice(m.index+m[0].length,end).trim();
-      if(text)items.push({date:m[1],text});
-    });
-  }else{
-    raw.split(/\n+/).map(v=>v.trim()).filter(Boolean).forEach(text=>items.push({date:"",text}));
-  }
-  if(!items.length)return '<span class="muted">—</span>';
-  return `<div class="oi-work-history">${items.map(item=>`<div class="oi-work-history-item"><span class="oi-work-history-dot">•</span><div class="oi-work-history-content">${item.date?`<span class="oi-work-history-date">${escapeHtml(oiDateLabel(item.date))}</span>`:""}<div class="oi-work-history-text">${escapeHtml(item.text).replace(/\n/g,"<br>")}</div></div></div>`).join("")}</div>`;
-}
-
 function renderOpenItemsFiltered(){
   const msg=document.getElementById("openItemMessage"),out=document.getElementById("openItemResults");
   if(!msg||!out)return;
@@ -2070,7 +2038,7 @@ function renderOpenItemsFiltered(){
     <td><div class="main-cell">${escapeHtml(x.treno||"—")}</div></td>
     <td style="white-space:normal;min-width:200px;max-width:360px">${escapeHtml(x.descrizione||"—")}</td>
     <td><div>${escapeHtml(x.cassa||"—")}</div><div class="sub-cell">${escapeHtml(x.impianto||"—")}</div></td>
-    <td style="white-space:normal;min-width:190px">${oiRenderWorkHistory(x.lavorazioni)}</td>
+    <td style="white-space:normal;min-width:160px">${escapeHtml(x.lavorazioni||"—")}</td>
     <td>${escapeHtml(x.avanzamento||"—")}</td><td>${pill(x.stato||"APERTO")}</td><td>${escapeHtml(x.data_creazione?new Date(x.data_creazione).toLocaleString("it-IT"):"—")}</td><td><div class="actions"><button class="btn small-action" onclick='editOpenItem(${JSON.stringify(x).replace(/'/g,"&#39;")})'>Modifica</button><button class="btn small-action" onclick="deleteOpenItem(${Number(x.id)})">Elimina</button></div></td></tr>`).join(""));
   const oiTableWrap=out.querySelector(".table-wrap");
   if(oiTableWrap){oiTableWrap.style.maxHeight="520px";oiTableWrap.style.overflowY="auto";oiTableWrap.style.overflowX="hidden";oiTableWrap.style.width="100%";oiTableWrap.style.borderRadius="10px";oiTableWrap.querySelectorAll("thead th").forEach(th=>{th.style.position="sticky";th.style.top="0";th.style.zIndex="2";th.style.background="#101b2d";});}
