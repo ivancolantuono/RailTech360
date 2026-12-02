@@ -844,6 +844,9 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
   .td-detail-grid,.td-raw-grid{grid-template-columns:minmax(0,1fr)!important}
 }
 
+
+/* Open Item: registro lavorazioni multiple */
+@media(max-width:700px){.oi-work-entry{grid-template-columns:minmax(0,1fr) auto!important}.oi-work-entry .field:nth-child(2){grid-column:1/-1;grid-row:2}.oi-work-entry .oi-work-remove{grid-column:2;grid-row:1;margin-top:22px!important}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1871,9 +1874,7 @@ async function loadTelediagnosticaScanStatus(){
     const latest=runs[0];
     const label=tdScanStatusLabel(latest.status,latest.conclusion);
     const active=latest.status==="queued"||latest.status==="in_progress";
-    const scanDate=latest.run_started_at||latest.created_at;
     let summary=`Stato scansione: ${label}`;
-    if(scanDate)summary+=` · Ultima scansione: ${tdFormatDate(scanDate)}`;
     if(latest.conclusion==="failure"&&data.failed_job){
       const failed=data.failed_job;
       const trainMatch=String(failed.name||"").match(/\((10[1-9]|11[0-3])\)/);
@@ -2056,7 +2057,29 @@ async function loadOpenItems(){
     renderOpenItemsFiltered();
   }catch(err){msg.innerHTML=`<b>Impossibile caricare gli Open Item.</b><br>${escapeHtml(err.message||String(err))}<br><span class="tiny">Verifica che la tabella si chiami <b>open_item</b> e che Supabase consenta SELECT tramite le policy RLS.</span>`;}
 }
+function oiTodayLocal(){
+  const d=new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+}
+function oiDateLabel(value){
+  if(!value)return "";
+  const p=String(value).split("-");
+  return p.length===3?`${p[2]}/${p[1]}/${p[0]}`:value;
+}
+function oiWorkRow(date="",text=""){
+  const row=document.createElement("div");
+  row.className="oi-work-entry";
+  row.style.cssText="display:grid;grid-template-columns:minmax(150px,190px) minmax(0,1fr) auto;gap:9px;align-items:start;margin-top:9px;";
+  row.innerHTML=`<div class="field"><label>Data lavorazione</label><input type="date" class="oi-work-date" value="${escapeHtml(date)}"></div><div class="field"><label>Descrizione intervento</label><textarea class="oi-work-text" placeholder="Descrivi la lavorazione effettuata…" style="min-height:76px">${escapeHtml(text)}</textarea></div><button type="button" class="btn oi-work-remove" title="Rimuovi lavorazione" aria-label="Rimuovi lavorazione" style="margin-top:22px;padding:8px 11px">−</button>`;
+  return row;
+}
 async function editOpenItem(x){
+  // Mantiene il testo storico esistente e riconosce le nuove registrazioni [AAAA-MM-GG].
+  const raw=String(x.lavorazioni||"");
+  const marker=/\[(\d{4}-\d{2}-\d{2})\]\s*/g;
+  const matches=[...raw.matchAll(marker)];
+  let legacy=matches.length?raw.slice(0,matches[0].index).trim():raw;
+  const entries=matches.map((m,i)=>({date:m[1],text:raw.slice(m.index+m[0].length,i+1<matches.length?matches[i+1].index:raw.length).trim()}));
   content.innerHTML=head("Modifica Open Item","Modifica l'anomalia selezionata")+
   `<section class="card"><form id="oiEditForm"><div class="form-grid">
   <div class="field"><label>Treno *</label><input name="treno" required value="${escapeHtml(x.treno||"")}"></div>
@@ -2064,14 +2087,36 @@ async function editOpenItem(x){
   <div class="field"><label>Impianto / apparato</label><input name="impianto" value="${escapeHtml(x.impianto||"")}"></div>
   <div class="field"><label>Stato</label><select name="stato">${["APERTO","IN LAVORAZIONE","CHIUSO"].map(v=>`<option ${String(x.stato||"APERTO").toUpperCase()===v?"selected":""}>${v}</option>`).join("")}</select></div>
   <div class="field full"><label>Descrizione anomalia *</label><textarea name="descrizione" required>${escapeHtml(x.descrizione||"")}</textarea></div>
-  <div class="field full"><label>Lavorazioni / interventi</label><textarea name="lavorazioni">${escapeHtml(x.lavorazioni||"")}</textarea></div>
+  <div class="field full">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><label style="font-weight:750">Lavorazioni / interventi</label><button type="button" class="btn" id="oiAddWorkBtn" style="color:#145fa8;border-color:#9fc8ee">＋ Aggiungi lavorazione</button></div>
+    <div class="field" style="margin-top:9px"><label>Storico già presente</label><textarea id="oiLegacyWork" placeholder="Nessuna lavorazione precedente" style="min-height:76px">${escapeHtml(legacy)}</textarea></div>
+    <div id="oiWorkEntries"></div>
+    <div class="tiny muted" style="margin-top:8px">Ogni nuova lavorazione viene salvata con la propria data. La data proposta è quella odierna e puoi modificarla.</div>
+  </div>
   <div class="field"><label>Avanzamento</label><input name="avanzamento" value="${escapeHtml(x.avanzamento||"")}"></div>
   <div class="field"><label>Utente / tecnico</label><input name="utente" value="${escapeHtml(x.utente||"")}"></div>
   </div><div class="form-actions"><button type="button" class="btn" onclick="go('openitem')">Annulla</button><button class="btn primary">Salva modifiche</button></div></form></section>`;
+  const workWrap=document.getElementById("oiWorkEntries");
+  entries.forEach(entry=>workWrap.appendChild(oiWorkRow(entry.date,entry.text)));
+  document.getElementById("oiAddWorkBtn").addEventListener("click",()=>{
+    const row=oiWorkRow(oiTodayLocal(),"");workWrap.appendChild(row);row.querySelector(".oi-work-text").focus();
+  });
+  workWrap.addEventListener("click",e=>{
+    const remove=e.target.closest(".oi-work-remove");
+    if(remove)remove.closest(".oi-work-entry").remove();
+  });
   document.getElementById("oiEditForm").addEventListener("submit",async e=>{
     e.preventDefault();const btn=e.submitter;btn.disabled=true;btn.textContent="Salvataggio…";
     const f=Object.fromEntries(new FormData(e.target));
-    const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:f.lavorazioni.trim()||null,cassa:f.cassa.trim()||null,impianto:f.impianto.trim()||null,avanzamento:f.avanzamento.trim()||null};
+    const workParts=[];
+    const oldWork=document.getElementById("oiLegacyWork").value.trim();
+    if(oldWork)workParts.push(oldWork);
+    workWrap.querySelectorAll(".oi-work-entry").forEach(row=>{
+      const date=row.querySelector(".oi-work-date").value;
+      const text=row.querySelector(".oi-work-text").value.trim();
+      if(text)workParts.push(`${date?`[${date}]`:"[Data non indicata]"}\n${text}`);
+    });
+    const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:workParts.join("\n\n")||null,cassa:f.cassa.trim()||null,impianto:f.impianto.trim()||null,avanzamento:f.avanzamento.trim()||null};
     try{const cfg=getSupabaseConfig();const client=window.supabase.createClient(cfg.url,cfg.key);const {error}=await client.from("open_item").update(payload).eq("id",x.id);if(error)throw error;toast("Open Item modificato.");go("openitem");}
     catch(err){toast("Modifica non riuscita: "+(err.message||String(err)));btn.disabled=false;btn.textContent="Salva modifiche";}
   });
