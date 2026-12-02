@@ -1983,7 +1983,13 @@ function newOpenItem(){
   <div class="field"><label>Impianto / apparato</label><select name="impianto"><option value="">Seleziona impianto…</option>${oiImpianti.map(v=>`<option value="${v}">${v}</option>`).join("")}</select></div>
   <div class="field"><label>Stato</label><select name="stato"><option value="APERTO">APERTO</option><option value="IN LAVORAZIONE">IN LAVORAZIONE</option><option value="CHIUSO">CHIUSO</option></select></div>
   <div class="field full"><label>Descrizione anomalia *</label><textarea name="descrizione" required placeholder="Descrivi il problema riscontrato…"></textarea></div>
-  <div class="field full"><label>Lavorazioni / interventi eseguiti</label><textarea name="lavorazioni" placeholder="Inserire gli interventi effettuati o da effettuare…"></textarea></div>
+  <div class="field full">
+    <label>Lavorazioni / interventi eseguiti</label>
+    <div class="form-grid" style="grid-template-columns:minmax(150px,190px) minmax(0,1fr);gap:10px">
+      <div class="field"><label>Data prima lavorazione</label><input type="date" name="data_prima_lavorazione" value="${oiTodayLocal()}"></div>
+      <div class="field"><label>Descrizione intervento</label><textarea name="lavorazioni" placeholder="Inserire il primo intervento effettuato…"></textarea></div>
+    </div>
+  </div>
   <div class="field"><label>Avanzamento</label><input name="avanzamento" placeholder="Es. 0%, in attesa ricambio…"></div>
   <div class="field"><label>Utente / tecnico</label><input name="utente" placeholder="Nome tecnico (facoltativo)"></div>
   </div><div class="form-actions"><button type="button" class="btn" onclick="go('openitem')">Annulla</button><button class="btn primary" id="saveOpenItemBtn">Salva Open Item</button></div></form></section>`;
@@ -1994,7 +2000,10 @@ function newOpenItem(){
     if(!selectedCasse){toast("Seleziona almeno una cassa.");document.getElementById("newOiCassaPicker")?.scrollIntoView({behavior:"smooth",block:"center"});return;}
     const btn=document.getElementById("saveOpenItemBtn");btn.disabled=true;btn.textContent="Salvataggio…";
     const f=Object.fromEntries(new FormData(e.target));
-    const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:f.lavorazioni.trim()||null,cassa:f.cassa.trim()||null,impianto:f.impianto.trim()||null,avanzamento:f.avanzamento.trim()||null};
+    const firstWorkText=String(f.lavorazioni||"").trim();
+    const firstWorkDate=String(f.data_prima_lavorazione||oiTodayLocal()).trim();
+    const firstWork=firstWorkText?`${firstWorkDate?`[${firstWorkDate}]`:"[Data non indicata]"}\\n${firstWorkText}`:null;
+    const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:firstWork,cassa:f.cassa.trim()||null,impianto:f.impianto.trim()||null,avanzamento:f.avanzamento.trim()||null};
     try{
       const cfg=getSupabaseConfig();
       if(!window.supabase)throw new Error("Libreria Supabase non caricata. Controlla la connessione Internet.");
