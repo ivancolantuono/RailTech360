@@ -2122,6 +2122,11 @@ async function editOpenItem(x){
   const matches=[...raw.matchAll(marker)];
   let legacy=matches.length?raw.slice(0,matches[0].index).trim():raw;
   const entries=matches.map((m,i)=>({date:m[1],text:raw.slice(m.index+m[0].length,i+1<matches.length?matches[i+1].index:raw.length).trim()}));
+  // La prima lavorazione ha sempre una data modificabile, anche se proviene dal vecchio formato.
+  const firstEntry=entries.length?entries.shift():null;
+  const firstWorkText=legacy||firstEntry?.text||"";
+  const firstWorkDate=firstEntry?.date||(x.data_creazione?String(x.data_creazione).slice(0,10):oiTodayLocal());
+  legacy="";
   content.innerHTML=head("Modifica Open Item","Modifica l'anomalia selezionata")+
   `<section class="card"><form id="oiEditForm"><div class="form-grid">
   <div class="field"><label>Treno *</label><input name="treno" required value="${escapeHtml(x.treno||"")}"></div>
@@ -2131,7 +2136,10 @@ async function editOpenItem(x){
   <div class="field full"><label>Descrizione anomalia *</label><textarea name="descrizione" required>${escapeHtml(x.descrizione||"")}</textarea></div>
   <div class="field full">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><label style="font-weight:750">Lavorazioni / interventi</label><button type="button" class="btn" id="oiAddWorkBtn" style="color:#145fa8;border-color:#9fc8ee">＋ Aggiungi lavorazione</button></div>
-    <div class="field" style="margin-top:9px"><label>Storico già presente</label><textarea id="oiLegacyWork" placeholder="Nessuna lavorazione precedente" style="min-height:76px">${escapeHtml(legacy)}</textarea></div>
+    <div class="form-grid" style="grid-template-columns:minmax(150px,190px) minmax(0,1fr);gap:10px;margin-top:9px">
+      <div class="field"><label>Data prima lavorazione</label><input type="date" id="oiFirstWorkDate" value="${escapeHtml(firstWorkDate)}"></div>
+      <div class="field"><label>Prima lavorazione</label><textarea id="oiFirstWorkText" placeholder="Descrivi la prima lavorazione…" style="min-height:76px">${escapeHtml(firstWorkText)}</textarea></div>
+    </div>
     <div id="oiWorkEntries"></div>
     <div class="tiny muted" style="margin-top:8px">Ogni nuova lavorazione viene salvata con la propria data. La data proposta è quella odierna e puoi modificarla.</div>
   </div>
@@ -2151,8 +2159,9 @@ async function editOpenItem(x){
     e.preventDefault();const btn=e.submitter;btn.disabled=true;btn.textContent="Salvataggio…";
     const f=Object.fromEntries(new FormData(e.target));
     const workParts=[];
-    const oldWork=document.getElementById("oiLegacyWork").value.trim();
-    if(oldWork)workParts.push(oldWork);
+    const firstText=document.getElementById("oiFirstWorkText").value.trim();
+    const firstDate=document.getElementById("oiFirstWorkDate").value||oiTodayLocal();
+    if(firstText)workParts.push(`[${firstDate}]\n${firstText}`);
     workWrap.querySelectorAll(".oi-work-entry").forEach(row=>{
       const date=row.querySelector(".oi-work-date").value;
       const text=row.querySelector(".oi-work-text").value.trim();
