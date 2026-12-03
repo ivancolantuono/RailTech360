@@ -856,6 +856,9 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 
 /* Open Item: registro lavorazioni multiple */
 @media(max-width:700px){.oi-work-entry{grid-template-columns:minmax(0,1fr) auto!important}.oi-work-entry .field:nth-child(2){grid-column:1/-1;grid-row:2}.oi-work-entry .oi-work-remove{grid-column:2;grid-row:1;margin-top:22px!important}}
+/* Allinea verticalmente il campo data alla textarea della prima lavorazione */
+.oi-first-work-date input[type="date"]{transform:translateY(-14px)}
+@media(max-width:700px){.oi-first-work-date input[type="date"]{transform:none}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1986,7 +1989,7 @@ function newOpenItem(){
   <div class="field full">
     <label>Lavorazioni / interventi eseguiti</label>
     <div class="form-grid" style="grid-template-columns:minmax(150px,190px) minmax(0,1fr);gap:10px">
-      <div class="field"><label>Data prima lavorazione</label><input type="date" name="data_prima_lavorazione" value="${oiTodayLocal()}"></div>
+      <div class="field oi-first-work-date"><label>Data prima lavorazione</label><input type="date" name="data_prima_lavorazione" value="${oiTodayLocal()}"></div>
       <div class="field"><label>Descrizione intervento</label><textarea name="lavorazioni" placeholder="Inserire il primo intervento effettuato…"></textarea></div>
     </div>
   </div>
