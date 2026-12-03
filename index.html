@@ -2140,7 +2140,7 @@ async function editOpenItem(x){
   <div class="field full">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><label style="font-weight:750">Lavorazioni / interventi</label><button type="button" class="btn" id="oiAddWorkBtn" style="color:#145fa8;border-color:#9fc8ee">＋ Aggiungi lavorazione</button></div>
     <div class="form-grid" style="grid-template-columns:minmax(150px,190px) minmax(0,1fr);gap:10px;margin-top:9px">
-      <div class="field"><label>Data prima lavorazione</label><input type="date" id="oiFirstWorkDate" value="${escapeHtml(firstWorkDate)}"></div>
+      <div class="field oi-first-work-date"><label>Data prima lavorazione</label><input type="date" id="oiFirstWorkDate" value="${escapeHtml(firstWorkDate)}"></div>
       <div class="field"><label>Prima lavorazione</label><textarea id="oiFirstWorkText" placeholder="Descrivi la prima lavorazione…" style="min-height:76px">${escapeHtml(firstWorkText)}</textarea></div>
     </div>
     <div id="oiWorkEntries"></div>
