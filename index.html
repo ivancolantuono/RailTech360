@@ -1767,8 +1767,23 @@ function telediagnosticaPage(){
 }
 function tdFormatDate(value){
   if(value===null||value===undefined||value==="")return "—";
-  const d=new Date(value);
-  return Number.isNaN(d.getTime())?String(value):d.toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"});
+  let d=null;
+  if(value instanceof Date){
+    d=value;
+  }else{
+    const raw=String(value).trim();
+    // Le date del portale possono arrivare in formato italiano GG/MM/AAAA.
+    // JavaScript può interpretarle come MM/GG/AAAA: qui le convertiamo esplicitamente.
+    const it=raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/);
+    if(it){
+      d=new Date(Number(it[3]),Number(it[2])-1,Number(it[1]),Number(it[4]||0),Number(it[5]||0),Number(it[6]||0));
+      // Evita di accettare date impossibili (es. 31/02).
+      if(d.getFullYear()!==Number(it[3])||d.getMonth()!==Number(it[2])-1||d.getDate()!==Number(it[1]))d=null;
+    }else{
+      d=new Date(raw);
+    }
+  }
+  return !d||Number.isNaN(d.getTime())?String(value):d.toLocaleString("it-IT",{dateStyle:"short",timeStyle:"short"});
 }
 function tdDisplayValue(value){
   if(value===null||value===undefined||value==="")return "—";
