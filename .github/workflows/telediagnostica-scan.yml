@@ -90,8 +90,6 @@ jobs:
           TELEDIA_TRAIN: ${{ matrix.train }}
 
           FILTER_SUBSYSTEM: "Trazione"
-          FILTER_EVENT_NAME: "*dia*"
-          FILTER_DESCRIPTION: "*apertura*"
           FILTER_DAYS: "10"
 
           HEADLESS: "true"
