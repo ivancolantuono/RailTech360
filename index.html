@@ -1922,9 +1922,8 @@ async function tdLoadScanFilters(){
   status.textContent="Caricamento filtri…";
   status.classList.remove("ok");
   try{
-    const cfg=getSupabaseConfig();
-    if(!window.supabase||!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase non disponibile.");
-    const client=window.supabase.createClient(cfg.url,cfg.key);
+    // Riutilizza il client autenticato dell'app per evitare istanze Supabase duplicate.
+    const client=getAuthClient();
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
     if(sessionError)throw sessionError;
     if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
@@ -1960,9 +1959,8 @@ async function tdSaveScanFilters(){
   status.textContent="Salvataggio su Supabase…";
   status.classList.remove("ok");
   try{
-    const cfg=getSupabaseConfig();
-    if(!window.supabase||!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase non disponibile.");
-    const client=window.supabase.createClient(cfg.url,cfg.key);
+    // Riutilizza il client autenticato dell'app per evitare istanze Supabase duplicate.
+    const client=getAuthClient();
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
     if(sessionError)throw sessionError;
     if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
@@ -2041,9 +2039,8 @@ async function startTelediagnosticaScan(){
   message.textContent="Verifica sessione e collegamento GitHub…";
   message.style.color="var(--muted)";
   try{
-    const cfg=getSupabaseConfig();
-    if(!window.supabase||!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase non disponibile.");
-    const client=window.supabase.createClient(cfg.url,cfg.key);
+    // Riutilizza il client autenticato dell'app per evitare istanze Supabase duplicate.
+    const client=getAuthClient();
     const eventName=document.getElementById("tdFilterEventName")?.value.trim()||"";
     const description=document.getElementById("tdFilterDescription")?.value.trim()||"";
     if(!eventName&&!description)throw new Error("Inserisci almeno un criterio di ricerca prima di avviare la scansione.");
@@ -2078,7 +2075,10 @@ async function startTelediagnosticaScan(){
 }
 function initTelediagnostica(){
   document.getElementById("tdSearchBtn")?.addEventListener("click",loadTelediagnostica);
-  document.getElementById("tdRefreshBtn")?.addEventListener("click",loadTelediagnostica);
+  document.getElementById("tdRefreshBtn")?.addEventListener("click",()=>{
+    loadTelediagnostica();
+    tdLoadScanFilters();
+  });
   document.getElementById("tdRunBtn")?.addEventListener("click",startTelediagnosticaScan);
   document.getElementById("tdSaveFiltersBtn")?.addEventListener("click",tdSaveScanFilters);
   document.getElementById("tdTrain")?.addEventListener("change",loadTelediagnostica);
