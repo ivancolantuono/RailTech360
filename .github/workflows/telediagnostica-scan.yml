@@ -1,5 +1,9 @@
-
 name: Telediagnostica Scan
+
+# Nome leggibile della singola esecuzione: viene esposto da GitHub nella proprietà display_title.
+run-name: >-
+  Telediagnostica -
+  ${{ github.event_name == 'schedule' && 'Tutti i treni (101–113)' || (inputs.train == 'ALL' && 'Tutti i treni (101–113)' || format('Solo treno {0}', inputs.train)) }}
 
 on:
   # Aggiornamento automatico ogni 6 ore
