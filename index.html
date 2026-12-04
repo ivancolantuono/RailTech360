@@ -1759,11 +1759,17 @@ function telediagnosticaPage(){
             <input id="tdFilterEventName" type="text" placeholder="Es. dia">
           </div>
           <div class="field">
+            <label for="tdSavedDescriptions">Filtri descrizione salvati</label>
+            <select id="tdSavedDescriptions">
+              <option value="">Seleziona un filtro salvato…</option>
+            </select>
+          </div>
+          <div class="field">
             <label for="tdFilterDescription">Descrizione contiene</label>
             <input id="tdFilterDescription" type="text" placeholder="Es. apertura">
           </div>
         </div>
-        <div class="muted tiny" style="margin-top:9px">Puoi compilare uno o entrambi i campi. Se li compili entrambi, devono essere soddisfatti entrambi. Almeno un criterio è obbligatorio. Le modifiche vengono salvate su Supabase e valgono per le scansioni manuali e automatiche.</div>
+        <div class="muted tiny" style="margin-top:9px">Puoi scegliere un solo filtro descrizione salvato alla volta oppure inserire un testo manualmente. Puoi compilare uno o entrambi i criteri; se li compili entrambi, devono essere soddisfatti entrambi. Almeno un criterio è obbligatorio. Le descrizioni salvate restano disponibili per le scansioni successive.</div>
         <div class="form-actions" style="margin-top:12px">
           <button class="btn primary" id="tdSaveFiltersBtn" type="button">Salva criteri</button>
         </div>
@@ -1949,6 +1955,25 @@ function tdGetPrimarySearch(ricerche){
   const list=Array.isArray(ricerche)?ricerche:[];
   return list.find(item=>String(item?.id||"")==="principale")||list.find(item=>item?.attiva!==false)||null;
 }
+function tdRenderSavedDescriptions(primary){
+  const select=document.getElementById("tdSavedDescriptions");
+  if(!select)return;
+  const current=String(primary?.descrizione??"").trim();
+  const saved=Array.isArray(primary?.descrizioni_salvate)?primary.descrizioni_salvate:[];
+  const values=[...new Set([...saved,current].map(value=>String(value??"").trim()).filter(Boolean))];
+  select.innerHTML='<option value="">Seleziona un filtro salvato…</option>'+values.map(value=>{
+    const option=document.createElement("option");
+    option.value=value;
+    option.textContent=value;
+    return option.outerHTML;
+  }).join("");
+  select.value=current;
+}
+function tdSelectSavedDescription(){
+  const select=document.getElementById("tdSavedDescriptions");
+  const input=document.getElementById("tdFilterDescription");
+  if(select&&input&&select.value)input.value=select.value;
+}
 async function tdLoadScanFilters(){
   const status=document.getElementById("tdConfigStatus");
   const nameInput=document.getElementById("tdFilterEventName");
@@ -1969,6 +1994,7 @@ async function tdLoadScanFilters(){
     const primary=tdGetPrimarySearch(data.ricerche);
     nameInput.value=String(primary?.nome_evento??"");
     descriptionInput.value=String(primary?.descrizione??"");
+    tdRenderSavedDescriptions(primary);
     status.textContent="Filtri caricati da Supabase";
     status.classList.add("ok");
   }catch(err){
@@ -2008,12 +2034,15 @@ async function tdSaveScanFilters(){
       ricerche.unshift({id:"principale",nome:"Ricerca principale",attiva:true,nome_evento:"",descrizione:""});
       index=0;
     }
-    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:description,attiva:true};
+    const previousDescriptions=Array.isArray(ricerche[index]?.descrizioni_salvate)?ricerche[index].descrizioni_salvate:[];
+    const savedDescriptions=[...new Set([...previousDescriptions,description].map(value=>String(value??"").trim()).filter(Boolean))];
+    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:description,descrizioni_salvate:savedDescriptions,attiva:true};
     const {error:updateError}=await client.from("telediagnostica_config")
       .update({ricerche,updated_at:new Date().toISOString()}).eq("id",1);
     if(updateError)throw updateError;
     status.textContent="Criteri salvati su Supabase";
     status.classList.add("ok");
+    tdRenderSavedDescriptions(ricerche[index]);
     toast("Criteri di ricerca salvati.");
   }catch(err){
     status.textContent="Salvataggio non riuscito";
@@ -2115,6 +2144,7 @@ function initTelediagnostica(){
     tdLoadScanFilters();
   });
   document.getElementById("tdRunBtn")?.addEventListener("click",startTelediagnosticaScan);
+  document.getElementById("tdSavedDescriptions")?.addEventListener("change",tdSelectSavedDescription);
   document.getElementById("tdSaveFiltersBtn")?.addEventListener("click",tdSaveScanFilters);
   document.getElementById("tdTrain")?.addEventListener("change",loadTelediagnostica);
   document.getElementById("tdSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")loadTelediagnostica()});
