@@ -1871,9 +1871,9 @@ async function loadTelediagnostica(){
 function tdScanTargetLabel(run){
   const title=String(run?.display_title||run?.name||"");
   if(run?.event==="schedule")return "Tutti i treni (101–113)";
-  if(/tutti i treni|101\\s*[–-]\\s*113|\\bALL\\b/i.test(title))
+  if(/tutti i treni|101\s*[–-]\s*113|\bALL\b/i.test(title))
     return "Tutti i treni (101–113)";
-  const match=title.match(/(?:solo\\s*)?(?:treno|ETR1000)\\s*#?\\s*(10[1-9]|11[0-3])\\b/i);
+  const match=title.match(/(?:solo\s*)?(?:treno|ETR1000)\s*#?\s*(10[1-9]|11[0-3])\b/i);
   if(match)return `Solo treno ${match[1]}`;
   if(run?.event==="workflow_dispatch")return "Scansione manuale (treno non specificato)";
   return "Destinazione non disponibile";
