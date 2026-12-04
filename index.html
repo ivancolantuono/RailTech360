@@ -1833,34 +1833,69 @@ function tdToggleRow(button){
 async function loadTelediagnostica(){
   const msg=document.getElementById("tdMessage"),out=document.getElementById("tdResults");
   if(!msg||!out)return;
-  msg.textContent="Lettura eventi da Supabase…";out.innerHTML="";
-  const cfg=getSupabaseConfig();
+  msg.textContent="Lettura scansioni recenti da Supabase…";out.innerHTML="";
   try{
-    if(!window.supabase)throw new Error("Libreria Supabase non caricata.");
-    if(!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase mancante.");
-    const client=window.supabase.createClient(cfg.url,cfg.key);
-    let query=client.from("telediagnostica_eventi").select("*").eq("status","ATTIVO").order("last_seen_at",{ascending:false}).limit(1000);
+    // Usa il client autenticato condiviso con il resto dell'app.
+    const client=getAuthClient();
+    const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
+
+    // I criteri correnti sono la fonte di verità: i vecchi eventi di altre ricerche
+    // possono restare nello storico, ma non devono apparire nella vista corrente.
+    const {data:config,error:configError}=await client.from("telediagnostica_config")
+      .select("id,attiva,ricerche").eq("id",1).single();
+    if(configError)throw configError;
+    if(!config||config.attiva===false)throw new Error("Configurazione Telediagnostica non attiva.");
+    const primary=tdGetPrimarySearch(config.ricerche);
+    if(!primary||primary.attiva===false)throw new Error("Ricerca principale non trovata o disattivata.");
+
+    const eventPattern=String(primary.nome_evento??"").trim();
+    const descriptionPattern=String(primary.descrizione??"").trim();
+    const normalize=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("it");
+    const matchesPattern=(value,pattern)=>{
+      const needle=normalize(pattern).replace(/\*/g,"").trim();
+      return !needle||normalize(value).includes(needle);
+    };
+    if(!eventPattern&&!descriptionPattern)throw new Error("Nessun criterio di ricerca configurato.");
+
+    // Mostra solo record aggiornati da una scansione negli ultimi 10 giorni.
+    // Non filtrare per status: il bot salva i nuovi eventi come "Da validare".
+    const cutoff=new Date(Date.now()-10*24*60*60*1000).toISOString();
+    let query=client.from("telediagnostica_eventi").select("*")
+      .gte("last_scan_at",cutoff)
+      .order("last_scan_at",{ascending:false}).limit(1000);
     const train=document.getElementById("tdTrain")?.value||"";
     const search=(document.getElementById("tdSearch")?.value||"").trim().replace(/[,%()]/g," ");
     if(train)query=query.eq("train_number",train);
-    if(search)query=query.or(`event_name.ilike.%${search}%,description.ilike.%${search}%,source_event_id.ilike.%${search}%,coach.ilike.%${search}%,position.ilike.%${search}%`);
     const {data,error}=await query;
     if(error)throw error;
-    const rows=data||[];
+
+    let rows=(data||[]).filter(x=>
+      matchesPattern(x.event_name,eventPattern)&&
+      matchesPattern(x.description,descriptionPattern)&&
+      normalize(x.subsystem)===normalize("Trazione")
+    );
+    if(search){
+      const needle=normalize(search);
+      rows=rows.filter(x=>[
+        x.event_name,x.description,x.source_event_id,x.coach,x.position
+      ].some(value=>normalize(value).includes(needle)));
+    }
+
     document.getElementById("tdTotal").textContent=rows.length;
     document.getElementById("tdTrains").textContent=new Set(rows.map(x=>x.train_number).filter(Boolean)).size;
     if(!rows.length){
-      msg.textContent="Nessun evento attivo trovato con i filtri selezionati.";
-      out.innerHTML='<div class="card empty">Non ci sono eventi da visualizzare.</div>';return;
+      msg.textContent="Nessun risultato recente corrisponde ai criteri salvati su Supabase.";
+      out.innerHTML='<div class="card empty">Nessun evento trovato per i criteri attuali negli ultimi 10 giorni. I risultati precedenti non corrispondenti restano nello storico, ma non vengono mostrati qui.</div>';return;
     }
-    msg.textContent=`${rows.length} eventi attivi${rows.length===1000?" (limite di 1.000 risultati)":""}.`;
+    msg.textContent=`${rows.length} risultati della scansione corrente${rows.length===1000?" (limite di 1.000 risultati)":""} · Nome: ${eventPattern||"—"} · Descrizione: ${descriptionPattern||"—"}.`;
     const esc=escapeHtml;
     const cell=(label,value)=>{const cls=["Prima rilevazione","Ultima rilevazione","Ultima scansione"].includes(label)?" td-time-highlight":label==="Durata"?" td-duration-highlight":"";return `<div class="td-detail-item${cls}"><span>${esc(label)}</span><b>${esc(tdDisplayValue(value))}</b></div>`;};
     out.innerHTML=`<div class="td-table-wrap"><table class="td-table">
       <thead><tr><th></th><th>Treno / ID evento</th><th>Evento</th><th>Carrozza</th><th>Posizione</th><th>Velocità</th><th>Inizio evento</th><th>Fine evento</th><th>Durata</th></tr></thead>
       <tbody>${rows.map((x,i)=>{
         const speed=x.speed_kmh===null||x.speed_kmh===undefined||x.speed_kmh===""?"—":`${x.speed_kmh} km/h`;
-        const status=x.status||"ATTIVO";
         const technical=[
           ["Prima rilevazione",tdFormatDate(x.first_seen_at)],
           ["Ultima rilevazione",tdFormatDate(x.last_seen_at)],
@@ -1885,7 +1920,7 @@ async function loadTelediagnostica(){
       }).join("")}</tbody></table></div>`;
   }catch(err){
     msg.textContent="Errore nel caricamento: "+(err.message||String(err));
-    out.innerHTML='<div class="notice">Verifica la configurazione Supabase e i permessi SELECT (RLS) della tabella telediagnostica_eventi.</div>';
+    out.innerHTML='<div class="notice">Impossibile leggere i risultati della scansione. Verifica sessione, configurazione e permessi SELECT (RLS) delle tabelle telediagnostica_config e telediagnostica_eventi.</div>';
   }
 }
 function tdScanTargetLabel(run){
