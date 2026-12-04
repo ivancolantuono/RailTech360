@@ -1868,6 +1868,16 @@ async function loadTelediagnostica(){
     out.innerHTML='<div class="notice">Verifica la configurazione Supabase e i permessi SELECT (RLS) della tabella telediagnostica_eventi.</div>';
   }
 }
+function tdScanTargetLabel(run){
+  const title=String(run?.display_title||run?.name||"");
+  if(run?.event==="schedule")return "Tutti i treni (101–113)";
+  if(/tutti i treni|101\\s*[–-]\\s*113|\\bALL\\b/i.test(title))
+    return "Tutti i treni (101–113)";
+  const match=title.match(/(?:solo\\s*)?(?:treno|ETR1000)\\s*#?\\s*(10[1-9]|11[0-3])\\b/i);
+  if(match)return `Solo treno ${match[1]}`;
+  if(run?.event==="workflow_dispatch")return "Scansione manuale (treno non specificato)";
+  return "Destinazione non disponibile";
+}
 function tdScanStatusLabel(status,conclusion){
   if(status==="queued")return "In coda";
   if(status==="in_progress")return "In esecuzione";
@@ -1903,7 +1913,8 @@ async function loadTelediagnosticaScanStatus(){
     const label=tdScanStatusLabel(latest.status,latest.conclusion);
     const active=latest.status==="queued"||latest.status==="in_progress";
     const scanDate=latest.run_started_at||latest.created_at||latest.updated_at;
-    let summary=`Stato scansione: ${label}`;
+    const targetLabel=tdScanTargetLabel(latest);
+    let summary=`Stato scansione: ${label} · ${targetLabel}`;
     if(scanDate)summary+=` · Ultima scansione: ${tdFormatDate(scanDate)}`;
     if(latest.conclusion==="failure"&&data.failed_job){
       const failed=data.failed_job;
