@@ -26,12 +26,76 @@ if (!username || !password) {
   throw new Error('TELEDIA_USERNAME o TELEDIA_PASSWORD mancanti.');
 }
 
+
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey =
+  process.env.SUPABASE_SERVICE_KEY ||
+  process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+if (!supabaseUrl || !supabaseKey) {
+  throw new Error('Credenziali Supabase mancanti: impossibile caricare i filtri.');
+}
+
+const supabaseConfigClient = createClient(
+  supabaseUrl,
+  supabaseKey,
+  { auth: { persistSession: false } }
+);
+
+console.log('Caricamento filtri da Supabase...');
+
+const { data: filterConfig, error: filterError } =
+  await supabaseConfigClient
+    .from('telediagnostica_config')
+    .select('id, attiva, ricerche')
+    .eq('id', 1)
+    .single();
+
+if (filterError) {
+  throw new Error(
+    `Errore lettura configurazione Supabase: ${filterError.message}`
+  );
+}
+
+if (!filterConfig || filterConfig.attiva === false) {
+  throw new Error('Configurazione Telediagnostica non attiva.');
+}
+
+const searches = Array.isArray(filterConfig.ricerche)
+  ? filterConfig.ricerche
+  : [];
+
+const primarySearch = searches.find(
+  item =>
+    String(item?.id || '') === 'principale' &&
+    item?.attiva !== false
+);
+
+if (!primarySearch) {
+  throw new Error('Ricerca principale non trovata o disattivata.');
+}
+
 const cfg = {
   subsystem: process.env.FILTER_SUBSYSTEM || 'Trazione',
-  eventName: process.env.FILTER_EVENT_NAME || '*dia*',
-  description: process.env.FILTER_DESCRIPTION || '*apertura*',
+  eventName: String(primarySearch.nome_evento ?? '').trim(),
+  description: String(primarySearch.descrizione ?? '').trim(),
   days: Number(process.env.FILTER_DAYS || 10)
 };
+
+if (!cfg.eventName && !cfg.description) {
+  throw new Error('Nessun criterio di ricerca configurato su Supabase.');
+}
+
+if (!Number.isFinite(cfg.days) || cfg.days <= 0) {
+  throw new Error('FILTER_DAYS non valido.');
+}
+
+console.log('FILTRI CARICATI DA SUPABASE:');
+console.log('Nome evento:', cfg.eventName);
+console.log('Descrizione:', cfg.description);
+console.log('Sottosistema:', cfg.subsystem);
+console.log('Giorni:', cfg.days);
+
 
 if (!Number.isFinite(cfg.days) || cfg.days <= 0) {
   throw new Error('FILTER_DAYS non valido.');
