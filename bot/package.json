@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "scan": "node bot/scan-train.js",
+    "scan": "node scan-train.js",
     "check": "node --check bot/scan-train.js"
   },
   "dependencies": {
