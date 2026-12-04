@@ -1748,6 +1748,26 @@ function telediagnosticaPage(){
         <button class="btn primary" id="tdSearchBtn" type="button">Cerca</button>
         <button class="btn" id="tdRefreshBtn" type="button">Aggiorna</button>
       </div>
+      <div class="card" style="margin-top:14px;background:#f7faff;border-color:#d7e4f2">
+        <div class="card-head" style="margin-bottom:10px">
+          <h2>Criteri di ricerca scansione</h2>
+          <span id="tdConfigStatus" class="config-status">Caricamento filtri…</span>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label for="tdFilterEventName">Nome evento contiene</label>
+            <input id="tdFilterEventName" type="text" placeholder="Es. dia">
+          </div>
+          <div class="field">
+            <label for="tdFilterDescription">Descrizione contiene</label>
+            <input id="tdFilterDescription" type="text" placeholder="Es. apertura">
+          </div>
+        </div>
+        <div class="muted tiny" style="margin-top:9px">Puoi compilare uno o entrambi i campi. Se li compili entrambi, devono essere soddisfatti entrambi. Almeno un criterio è obbligatorio. Le modifiche vengono salvate su Supabase e valgono per le scansioni manuali e automatiche.</div>
+        <div class="form-actions" style="margin-top:12px">
+          <button class="btn primary" id="tdSaveFiltersBtn" type="button">Salva criteri</button>
+        </div>
+      </div>
       <div class="td-run-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
         <select id="tdRunTrain" aria-label="Seleziona treno da scansionare" style="min-width:170px">
           <option value="ALL">Tutti i treni (101–113)</option>
@@ -1890,6 +1910,86 @@ function tdScanStatusLabel(status,conclusion){
   }
   return status||"Non disponibile";
 }
+function tdGetPrimarySearch(ricerche){
+  const list=Array.isArray(ricerche)?ricerche:[];
+  return list.find(item=>String(item?.id||"")==="principale")||list.find(item=>item?.attiva!==false)||null;
+}
+async function tdLoadScanFilters(){
+  const status=document.getElementById("tdConfigStatus");
+  const nameInput=document.getElementById("tdFilterEventName");
+  const descriptionInput=document.getElementById("tdFilterDescription");
+  if(!status||!nameInput||!descriptionInput)return;
+  status.textContent="Caricamento filtri…";
+  status.classList.remove("ok");
+  try{
+    const cfg=getSupabaseConfig();
+    if(!window.supabase||!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase non disponibile.");
+    const client=window.supabase.createClient(cfg.url,cfg.key);
+    const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
+    const {data,error}=await client.from("telediagnostica_config")
+      .select("id,attiva,ricerche").eq("id",1).single();
+    if(error)throw error;
+    if(!data)throw new Error("Configurazione Telediagnostica non trovata.");
+    const primary=tdGetPrimarySearch(data.ricerche);
+    nameInput.value=String(primary?.nome_evento??"");
+    descriptionInput.value=String(primary?.descrizione??"");
+    status.textContent="Filtri caricati da Supabase";
+    status.classList.add("ok");
+  }catch(err){
+    status.textContent="Errore caricamento filtri";
+    status.title=err?.message||String(err);
+  }
+}
+async function tdSaveScanFilters(){
+  const status=document.getElementById("tdConfigStatus");
+  const nameInput=document.getElementById("tdFilterEventName");
+  const descriptionInput=document.getElementById("tdFilterDescription");
+  const button=document.getElementById("tdSaveFiltersBtn");
+  if(!status||!nameInput||!descriptionInput||!button)return;
+  const eventName=nameInput.value.trim();
+  const description=descriptionInput.value.trim();
+  if(!eventName&&!description){
+    status.textContent="Inserisci almeno un criterio";
+    status.classList.remove("ok");
+    toast("Compila Nome evento oppure Descrizione.");
+    return;
+  }
+  button.disabled=true;
+  status.textContent="Salvataggio su Supabase…";
+  status.classList.remove("ok");
+  try{
+    const cfg=getSupabaseConfig();
+    if(!window.supabase||!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase non disponibile.");
+    const client=window.supabase.createClient(cfg.url,cfg.key);
+    const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
+    const {data:current,error:readError}=await client.from("telediagnostica_config")
+      .select("id,ricerche").eq("id",1).single();
+    if(readError)throw readError;
+    const ricerche=Array.isArray(current?.ricerche)?current.ricerche:[];
+    let index=ricerche.findIndex(item=>String(item?.id||"")==="principale");
+    if(index<0){
+      ricerche.unshift({id:"principale",nome:"Ricerca principale",attiva:true,nome_evento:"",descrizione:""});
+      index=0;
+    }
+    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:description,attiva:true};
+    const {error:updateError}=await client.from("telediagnostica_config")
+      .update({ricerche,updated_at:new Date().toISOString()}).eq("id",1);
+    if(updateError)throw updateError;
+    status.textContent="Criteri salvati su Supabase";
+    status.classList.add("ok");
+    toast("Criteri di ricerca salvati.");
+  }catch(err){
+    status.textContent="Salvataggio non riuscito";
+    status.title=err?.message||String(err);
+    toast("Errore nel salvataggio dei criteri: "+(err?.message||String(err)));
+  }finally{
+    button.disabled=false;
+  }
+}
 async function loadTelediagnosticaScanStatus(){
   const statusEl=document.getElementById("tdRunMessage");
   if(!statusEl)return;
@@ -1944,9 +2044,21 @@ async function startTelediagnosticaScan(){
     const cfg=getSupabaseConfig();
     if(!window.supabase||!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase non disponibile.");
     const client=window.supabase.createClient(cfg.url,cfg.key);
+    const eventName=document.getElementById("tdFilterEventName")?.value.trim()||"";
+    const description=document.getElementById("tdFilterDescription")?.value.trim()||"";
+    if(!eventName&&!description)throw new Error("Inserisci almeno un criterio di ricerca prima di avviare la scansione.");
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
     if(sessionError)throw sessionError;
     if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
+    const {data:filterConfig,error:filterError}=await client.from("telediagnostica_config")
+      .select("ricerche").eq("id",1).single();
+    if(filterError)throw filterError;
+    const savedSearch=tdGetPrimarySearch(filterConfig?.ricerche);
+    const savedName=String(savedSearch?.nome_evento??"").trim();
+    const savedDescription=String(savedSearch?.descrizione??"").trim();
+    if(savedName!==eventName||savedDescription!==description){
+      throw new Error("I criteri visualizzati non sono ancora salvati. Premi prima «Salva criteri».");
+    }
     const {data,error}=await client.functions.invoke("telediagnostica-dispatch",{body:{train}});
     if(error)throw error;
     if(!data?.success)throw new Error(data?.error||"GitHub non ha accettato la richiesta.");
@@ -1968,9 +2080,11 @@ function initTelediagnostica(){
   document.getElementById("tdSearchBtn")?.addEventListener("click",loadTelediagnostica);
   document.getElementById("tdRefreshBtn")?.addEventListener("click",loadTelediagnostica);
   document.getElementById("tdRunBtn")?.addEventListener("click",startTelediagnosticaScan);
+  document.getElementById("tdSaveFiltersBtn")?.addEventListener("click",tdSaveScanFilters);
   document.getElementById("tdTrain")?.addEventListener("change",loadTelediagnostica);
   document.getElementById("tdSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")loadTelediagnostica()});
   loadTelediagnostica();
+  tdLoadScanFilters();
   loadTelediagnosticaScanStatus();
   if(window.__tdMonitorTimer)clearInterval(window.__tdMonitorTimer);
   window.__tdMonitorTimer=setInterval(()=>{
