@@ -2253,8 +2253,11 @@ function tdRenderSavedDescriptions(primary){
   const saved=Array.isArray(primary?.descrizioni_salvate)?primary.descrizioni_salvate:[];
   const values=[...new Set(saved.map(value=>String(value??"").trim()).filter(Boolean))];
   panel._savedValues=values;
+  // Carica i criteri salvati in memoria, ma non mostrarli all'apertura
+  // della pagina: il menu compare solo quando l'utente entra nel campo.
+  panel.innerHTML="";
+  panel.hidden=true;
   tdRenderSelectedDescriptions();
-  tdRenderDescriptionSuggestions();
 }
 function tdRenderDescriptionSuggestions(){
   const input=document.getElementById("tdFilterDescription");
