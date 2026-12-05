@@ -1950,13 +1950,19 @@ async function loadTelediagnostica(){
     if(!primary||primary.attiva===false)throw new Error("Ricerca principale non trovata o disattivata.");
 
     const eventPattern=String(primary.nome_evento??"").trim();
-    const descriptionPattern=String(primary.descrizione??"").trim();
+    // Supporta più descrizioni con logica OR e mantiene la compatibilità
+    // con le configurazioni precedenti che salvavano solo "descrizione".
+    const descriptionPatterns=Array.isArray(primary.descrizioni)
+      ?primary.descrizioni.map(value=>String(value??"").trim()).filter(Boolean)
+      :(String(primary.descrizione??"").trim()?[String(primary.descrizione).trim()]:[]);
     const normalize=value=>String(value??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLocaleLowerCase("it");
     const matchesPattern=(value,pattern)=>{
       const needle=normalize(pattern).replace(/\*/g,"").trim();
       return !needle||normalize(value).includes(needle);
     };
-    if(!eventPattern&&!descriptionPattern)throw new Error("Nessun criterio di ricerca configurato.");
+    const matchesAnyDescription=value=>
+      !descriptionPatterns.length||descriptionPatterns.some(pattern=>matchesPattern(value,pattern));
+    if(!eventPattern&&!descriptionPatterns.length)throw new Error("Nessun criterio di ricerca configurato.");
 
     // Mostra solo record aggiornati da una scansione negli ultimi 10 giorni.
     // Non filtrare per status: il bot salva i nuovi eventi come "Da validare".
@@ -1972,7 +1978,7 @@ async function loadTelediagnostica(){
 
     let rows=(data||[]).filter(x=>
       matchesPattern(x.event_name,eventPattern)&&
-      matchesPattern(x.description,descriptionPattern)&&
+      matchesAnyDescription(x.description)&&
       normalize(x.subsystem)===normalize("Trazione")
     );
     if(search){
@@ -1988,7 +1994,7 @@ async function loadTelediagnostica(){
       msg.textContent="Nessun risultato recente corrisponde ai criteri salvati su Supabase.";
       out.innerHTML='<div class="card empty">Nessun evento trovato per i criteri attuali negli ultimi 10 giorni. I risultati precedenti non corrispondenti restano nello storico, ma non vengono mostrati qui.</div>';return;
     }
-    msg.textContent=`${rows.length} risultati della scansione corrente${rows.length===1000?" (limite di 1.000 risultati)":""} · Nome: ${eventPattern||"—"} · Descrizione: ${descriptionPattern||"—"}.`;
+    msg.textContent=`${rows.length} risultati della scansione corrente${rows.length===1000?" (limite di 1.000 risultati)":""} · Nome: ${eventPattern||"—"} · Descrizioni: ${descriptionPatterns.join(" OR ")||"—"}.`;
     const esc=escapeHtml;
     const cell=(label,value)=>{const cls=["Prima rilevazione","Ultima rilevazione","Ultima scansione"].includes(label)?" td-time-highlight":label==="Durata"?" td-duration-highlight":"";return `<div class="td-detail-item${cls}"><span>${esc(label)}</span><b>${esc(tdDisplayValue(value))}</b></div>`;};
     out.innerHTML=`<div class="td-table-wrap"><table class="td-table">
