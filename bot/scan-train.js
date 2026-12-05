@@ -75,14 +75,26 @@ if (!primarySearch) {
   throw new Error('Ricerca principale non trovata o disattivata.');
 }
 
+const configuredDescriptions = Array.isArray(primarySearch.descrizioni)
+  ? primarySearch.descrizioni
+  : (String(primarySearch.descrizione ?? '').trim()
+      ? [primarySearch.descrizione]
+      : []);
+
 const cfg = {
   subsystem: process.env.FILTER_SUBSYSTEM || 'Trazione',
   eventName: String(primarySearch.nome_evento ?? '').trim(),
-  description: String(primarySearch.descrizione ?? '').trim(),
+  descriptions: [...new Set(configuredDescriptions
+    .map(value => String(value ?? '').trim())
+    .filter(Boolean))],
+  // Mantiene il campo singolo per compatibilità con i file di debug e i flussi precedenti.
+  description: configuredDescriptions.length === 1
+    ? String(configuredDescriptions[0] ?? '').trim()
+    : '',
   days: Number(process.env.FILTER_DAYS || 10)
 };
 
-if (!cfg.eventName && !cfg.description) {
+if (!cfg.eventName && !cfg.descriptions.length) {
   throw new Error('Nessun criterio di ricerca configurato su Supabase.');
 }
 
@@ -92,7 +104,7 @@ if (!Number.isFinite(cfg.days) || cfg.days <= 0) {
 
 console.log('FILTRI CARICATI DA SUPABASE:');
 console.log('Nome evento:', cfg.eventName);
-console.log('Descrizione:', cfg.description);
+console.log('Descrizioni (OR):', cfg.descriptions.length ? cfg.descriptions : '(nessun filtro descrizione)');
 console.log('Sottosistema:', cfg.subsystem);
 console.log('Giorni:', cfg.days);
 
@@ -974,25 +986,73 @@ try {
 
   await closeCriterion('Nome evento');
 
-  // DESCRIZIONE EVENTO
+  // DESCRIZIONE EVENTO: una ricerca separata per ogni filtro selezionato.
+  // I risultati vengono poi uniti e deduplicati (logica OR).
   await openCriterion('Descrizione evento');
 
-  console.log(
-    'Inserisco Descrizione parziale:',
-    cfg.description
-  );
+  const descriptionsToSearch = cfg.descriptions.length
+    ? cfg.descriptions
+    : [''];
 
-  const descriptionActual = await setPartialField(
-    'Descrizione parziale',
-    cfg.description
-  );
+  const collectedRows = new Map();
+  const descriptionChecks = [];
 
-  if (descriptionActual !== cfg.description) {
-    throw new Error('Descrizione parziale non verificato.');
+  for (let index = 0; index < descriptionsToSearch.length; index++) {
+    const description = descriptionsToSearch[index];
+
+    console.log(
+      `Ricerca descrizione ${index + 1}/${descriptionsToSearch.length}:`,
+      description || '(nessun filtro descrizione)'
+    );
+
+    const descriptionActual = await setPartialField(
+      'Descrizione parziale',
+      description
+    );
+
+    const descriptionCheck = {
+      field: `Descrizione parziale ${index + 1}`,
+      expected: description,
+      actual: descriptionActual,
+      matches: descriptionActual === description
+    };
+    descriptionChecks.push(descriptionCheck);
+
+    if (!descriptionCheck.matches) {
+      throw new Error(
+        `Verifica descrizione ${index + 1} non superata. Ricerca interrotta.`
+      );
+    }
+
+    if (!(await clickSearchButton())) {
+      throw new Error(
+        `Pulsante Cerca non trovato per la descrizione ${index + 1}.`
+      );
+    }
+
+    console.log('Pulsante Cerca premuto per la descrizione:', description || '(vuota)');
+
+    await page.waitForLoadState('domcontentloaded')
+      .catch(() => {});
+    await page.waitForTimeout(8000);
+
+    const rowsForDescription = await readEvents();
+    console.log(
+      `Righe trovate per questa descrizione: ${rowsForDescription.length}`
+    );
+
+    for (const row of rowsForDescription) {
+      collectedRows.set(row.join('|'), row);
+    }
   }
 
+  const rawRows = [...collectedRows.values()];
+  console.log(
+    `Righe totali unite (senza duplicati): ${rawRows.length}`
+  );
+
   // ----------------------------------------------------
-  // VERIFICA DEI CINQUE FILTRI
+  // VERIFICA DEI CRITERI
   // ----------------------------------------------------
 
   const finalChecks = [
@@ -1003,15 +1063,10 @@ try {
       actual: nameActual,
       matches: nameActual === cfg.eventName
     },
-    {
-      field: 'Descrizione parziale',
-      expected: cfg.description,
-      actual: descriptionActual,
-      matches: descriptionActual === cfg.description
-    }
+    ...descriptionChecks
   ];
 
-  console.log('VERIFICA COMPLETA DEI CINQUE FILTRI:');
+  console.log('VERIFICA COMPLETA DEI FILTRI:');
   console.log(finalChecks);
 
   await saveDebug(
@@ -1021,34 +1076,11 @@ try {
 
   if (!finalChecks.every(item => item.matches)) {
     throw new Error(
-      'Verifica dei filtri non superata. Ricerca non avviata.'
+      'Verifica dei filtri non superata. Ricerca non completata.'
     );
   }
 
-  console.log('TUTTI E CINQUE I FILTRI SONO CORRETTI.');
-
-  // ----------------------------------------------------
-  // AVVIO RICERCA
-  // ----------------------------------------------------
-
-  if (!(await clickSearchButton())) {
-    throw new Error('Pulsante Cerca non trovato.');
-  }
-
-  console.log('Pulsante Cerca premuto.');
-
-  await page.waitForLoadState('domcontentloaded')
-    .catch(() => {});
-
-  await page.waitForTimeout(8000);
-
-  // ----------------------------------------------------
-  // ESTRAZIONE RISULTATI
-  // ----------------------------------------------------
-
-  const rawRows = await readEvents();
-
-  console.log(`Righe estratte: ${rawRows.length}`);
+  console.log('TUTTI I CRITERI SONO STATI VERIFICATI.');
 
   // ----------------------------------------------------
   // MAPPATURA COLONNE
@@ -1079,11 +1111,13 @@ try {
   // ----------------------------------------------------
 
   const matches = events.filter(event => {
-    const nameOk = normalize(event.event_name)
-      .includes(normalize(cfg.eventName));
+    const nameOk = !cfg.eventName ||
+      normalize(event.event_name).includes(normalize(cfg.eventName));
 
-    const descriptionOk = normalize(event.description)
-      .includes(normalize(cfg.description));
+    const descriptionOk = !cfg.descriptions.length ||
+      cfg.descriptions.some(description =>
+        normalize(event.description).includes(normalize(description))
+      );
 
     const subsystemOk =
       normalize(event.subsystem) === normalize(cfg.subsystem);
