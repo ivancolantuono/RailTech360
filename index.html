@@ -1146,8 +1146,30 @@ function openSupabaseConfig(){
     }catch(err){toast("Configurazione salvata, ma verifica fallita: "+(err.message||"controlla URL, chiave e policy RLS"));go("cercaComponente");}
   });
 }
-function clearSupabaseConfig(){localStorage.removeItem("railtech360_supabase_config");toast("Configurazione Supabase rimossa.");go("cercaComponente")}
+function clearSupabaseConfig(){invalidateMagazzinoCache();localStorage.removeItem("railtech360_supabase_config");toast("Configurazione Supabase rimossa.");go("cercaComponente")}
 function escapeHtml(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+// Cache in memoria del catalogo componenti: evita di riscaricare tutte le righe
+// ad ogni ricerca. Scade dopo 30 secondi e viene invalidata dopo ogni modifica.
+let magazzinoRowsCache=null;
+let magazzinoRowsCacheAt=0;
+const MAGAZZINO_CACHE_TTL=30*1000;
+function invalidateMagazzinoCache(){magazzinoRowsCache=null;magazzinoRowsCacheAt=0;}
+async function getMagazzinoRows(client){
+  const now=Date.now();
+  if(Array.isArray(magazzinoRowsCache)&&now-magazzinoRowsCacheAt<MAGAZZINO_CACHE_TTL)return magazzinoRowsCache;
+  const rows=[];let start=0;const step=1000;
+  while(true){
+    const {data:batch,error}=await client.from("magazzino").select("*").order("id").range(start,start+step-1);
+    if(error)throw error;
+    if(!batch||batch.length===0)break;
+    rows.push(...batch);
+    if(batch.length<step)break;
+    start+=step;
+  }
+  magazzinoRowsCache=rows;
+  magazzinoRowsCacheAt=Date.now();
+  return magazzinoRowsCache;
+}
 async function searchComponents(){
   const msg=document.getElementById("componentMessage"),out=document.getElementById("componentResults"),input=document.getElementById("componentQuery");
   const q=input?.value.trim()||"";
@@ -1166,25 +1188,16 @@ async function searchComponents(){
     const columns=["ELEMENTO","ASSIEME","COMPONENTE","Part_Number","Pn_Ricambio","PnRicambio2","Pn_Consignment_Stoc","Pn_CS2","IDRA TI","Descrizione_TI"];
     const norm=v=>String(v??"").toLocaleLowerCase("it-IT").trim();
     const needle=norm(q), assiemeNeedle=norm(selectedAssieme);
-    let matches=[], assiemi=new Set(), start=0, step=1000;
-    // Scansione a blocchi: raccoglie gli assiemi disponibili e applica entrambi i filtri.
-    while(true){
-      const {data:batch,error}=await client.from("magazzino").select("*").order("id").range(start,start+step-1);
-      if(error)throw error;
-      if(!batch||batch.length===0)break;
-      for(const r of batch){
-        const ass=String(r["ASSIEME"]??"").trim();
-        const textMatch=!needle||columns.some(c=>norm(r[c]).includes(needle));
-
-        // Il menu ASSIEME mostra solo gli assiemi che hanno almeno
-        // un componente corrispondente alla ricerca testuale corrente.
-        if(textMatch&&ass)assiemi.add(ass);
-
-        const assiemeMatch=!assiemeNeedle||norm(r["ASSIEME"])===assiemeNeedle;
-        if(textMatch&&assiemeMatch)matches.push(r);
-      }
-      if(batch.length<step)break;
-      start+=step;
+    let matches=[], assiemi=new Set();
+    // Riutilizza per 30 secondi i dati già letti da Supabase; i filtri
+    // continuano ad essere applicati localmente come prima.
+    const rows=await getMagazzinoRows(client);
+    for(const r of rows){
+      const ass=String(r["ASSIEME"]??"").trim();
+      const textMatch=!needle||columns.some(c=>norm(r[c]).includes(needle));
+      if(textMatch&&ass)assiemi.add(ass);
+      const assiemeMatch=!assiemeNeedle||norm(r["ASSIEME"])===assiemeNeedle;
+      if(textMatch&&assiemeMatch)matches.push(r);
     }
     // Aggiorna il menu mantenendo la selezione corrente.
     if(assiemeFilter){
@@ -1262,6 +1275,7 @@ async function deleteSelectedComponent(){
     const {data,error}=await client.from("magazzino").delete().eq("id",record.id).select("id");
     if(error)throw error;
     if(!data||data.length===0)throw new Error("Nessuna riga eliminata. Verifica le policy RLS DELETE e i permessi del tuo utente.");
+    invalidateMagazzinoCache();
     toast("Componente eliminato dal catalogo.");
     const q=document.getElementById("componentQuery");
     if(q&&q.value.trim())await searchComponents();
@@ -1313,6 +1327,7 @@ async function saveComponent(event,mode,id){
     if(mode==="edit") result=await client.from("magazzino").update(payload).eq("id",id).select("id").single();
     else result=await client.from("magazzino").insert(payload).select("id").single();
     if(result.error)throw result.error;
+    invalidateMagazzinoCache();
     toast(mode==="edit"?"Componente aggiornato.":"Componente aggiunto.");
     closeComponentForm();
     const q=document.getElementById("componentQuery");if(q&&q.value.trim())await searchComponents();else{const m=document.getElementById("componentMessage");if(m)m.textContent="Componente salvato. Inserisci un termine e premi Cerca per visualizzarlo.";const o=document.getElementById("componentResults");if(o)o.innerHTML=""}
