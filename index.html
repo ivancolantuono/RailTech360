@@ -888,6 +888,12 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 .td-delete-filter-x:hover:not(:disabled){background:#fff0f1}
 .td-delete-filter-x:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:700px){.td-delete-filter-x{width:34px;height:34px;min-width:34px;right:5px}}
+/* Ogni filtro salvato ha la propria X di eliminazione nel menu scuro */
+.td-saved-filter-row{display:flex;align-items:stretch;gap:6px;width:100%;border-bottom:1px solid rgba(226,235,248,.09)}
+.td-saved-filter-select{flex:1 1 auto;min-width:0;display:block;width:100%;padding:13px 14px;border:0;border-radius:9px;background:transparent;color:#f4f7fc;text-align:left;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.45;font-size:13px;font-weight:650}
+.td-saved-filter-select:hover,.td-saved-filter-select:focus{background:#35475d;outline:0}
+.td-saved-filter-remove{flex:0 0 38px;width:38px;align-self:center;height:38px;border:0;border-radius:8px;background:transparent;color:#ff8793;font-size:25px;line-height:1}
+.td-saved-filter-remove:hover,.td-saved-filter-remove:focus{background:rgba(255,110,125,.16);color:#fff;outline:0}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1845,7 +1851,6 @@ function telediagnosticaPage(){
             <label for="tdFilterDescription">Descrizione contiene</label>
             <div class="td-description-input-row">
               <input id="tdFilterDescription" type="text" placeholder="Es. apertura" autocomplete="off" aria-autocomplete="list" aria-controls="tdSavedDescriptions">
-              <button class="td-delete-filter-x" id="tdDeleteSavedDescriptionBtn" type="button" disabled title="Elimina questo filtro salvato" aria-label="Elimina filtro salvato">×</button>
             </div>
             <div id="tdSavedDescriptions" class="td-saved-suggestions" role="listbox" hidden></div>
           </div>
@@ -2040,7 +2045,6 @@ function tdRenderSavedDescriptions(primary){
   const values=[...new Set(saved.map(value=>String(value??"").trim()).filter(Boolean))];
   panel._savedValues=values;
   tdRenderDescriptionSuggestions();
-  tdUpdateDeleteSavedDescriptionButton();
 }
 function tdRenderDescriptionSuggestions(){
   const input=document.getElementById("tdFilterDescription");
@@ -2055,38 +2059,42 @@ function tdRenderDescriptionSuggestions(){
     return;
   }
   matches.forEach(value=>{
+    const row=document.createElement("div");
+    row.className="td-saved-filter-row";
     const option=document.createElement("button");
     option.type="button";
+    option.className="td-saved-filter-select";
     option.setAttribute("role","option");
     option.textContent=value;
     option.addEventListener("mousedown",event=>event.preventDefault());
     option.addEventListener("click",()=>{
       input.value=value;
       panel.hidden=true;
-      tdUpdateDeleteSavedDescriptionButton();
     });
-    panel.appendChild(option);
+    const remove=document.createElement("button");
+    remove.type="button";
+    remove.className="td-saved-filter-remove";
+    remove.textContent="×";
+    remove.title="Elimina questo filtro salvato";
+    remove.setAttribute("aria-label","Elimina filtro: "+value);
+    remove.addEventListener("mousedown",event=>event.preventDefault());
+    remove.addEventListener("click",async event=>{
+      event.preventDefault();
+      event.stopPropagation();
+      await tdDeleteSavedDescription(value);
+    });
+    row.append(option,remove);
+    panel.appendChild(row);
   });
   panel.hidden=false;
 }
-function tdUpdateDeleteSavedDescriptionButton(){
-  const input=document.getElementById("tdFilterDescription");
-  const button=document.getElementById("tdDeleteSavedDescriptionBtn");
+async function tdDeleteSavedDescription(description){
   const panel=document.getElementById("tdSavedDescriptions");
-  if(!input||!button||!panel)return;
-  const value=input.value.trim();
-  const exists=(panel._savedValues||[]).some(saved=>saved===value);
-  button.disabled=!value||!exists;
-}
-async function tdDeleteSavedDescription(){
-  const input=document.getElementById("tdFilterDescription");
-  const button=document.getElementById("tdDeleteSavedDescriptionBtn");
   const status=document.getElementById("tdConfigStatus");
-  if(!input||!button||!status)return;
-  const description=input.value.trim();
-  if(!description)return;
-  if(!window.confirm("Eliminare il filtro salvato? L'operazione non modifica gli eventi già registrati."))return;
-  button.disabled=true;
+  if(!panel||!status)return;
+  const value=String(description??"").trim();
+  if(!value)return;
+  if(!window.confirm("Eliminare questo filtro salvato? L'operazione non modifica gli eventi già registrati."))return;
   status.textContent="Eliminazione filtro da Supabase…";
   status.classList.remove("ok");
   try{
@@ -2101,22 +2109,21 @@ async function tdDeleteSavedDescription(){
     const index=ricerche.findIndex(item=>String(item?.id||"")==="principale");
     if(index<0)throw new Error("Configurazione principale non trovata.");
     const previous=Array.isArray(ricerche[index]?.descrizioni_salvate)?ricerche[index].descrizioni_salvate:[];
-    const updated=previous.filter(value=>String(value??"").trim()!==description);
+    const updated=previous.filter(item=>String(item??"").trim()!==value);
     if(updated.length===previous.length)throw new Error("Il filtro selezionato non risulta più salvato.");
     ricerche[index]={...ricerche[index],descrizioni_salvate:updated};
     const {error:updateError}=await client.from("telediagnostica_config")
       .update({ricerche,updated_at:new Date().toISOString()}).eq("id",1);
     if(updateError)throw updateError;
     tdRenderSavedDescriptions(ricerche[index]);
+    tdRenderDescriptionSuggestions();
     status.textContent="Filtro salvato eliminato";
     status.classList.add("ok");
-    toast("Filtro salvato eliminato. Il testo nel campo è rimasto invariato.");
+    toast("Filtro salvato eliminato.");
   }catch(err){
     status.textContent="Eliminazione non riuscita";
     status.title=err?.message||String(err);
     toast("Errore eliminazione filtro: "+(err?.message||String(err)));
-  }finally{
-    tdUpdateDeleteSavedDescriptionButton();
   }
 }
 async function tdLoadScanFilters(){
@@ -2320,17 +2327,13 @@ function initTelediagnostica(){
   document.getElementById("tdRunBtn")?.addEventListener("click",startTelediagnosticaScan);
   const tdDescriptionInput=document.getElementById("tdFilterDescription");
   tdDescriptionInput?.addEventListener("focus",tdRenderDescriptionSuggestions);
-  tdDescriptionInput?.addEventListener("input",()=>{
-    tdUpdateDeleteSavedDescriptionButton();
-    tdRenderDescriptionSuggestions();
-  });
+  tdDescriptionInput?.addEventListener("input",tdRenderDescriptionSuggestions);
   document.getElementById("tdSavedDescriptions")?.addEventListener("click",event=>event.stopPropagation());
   document.addEventListener("click",event=>{
     const panel=document.getElementById("tdSavedDescriptions");
     const field=document.querySelector(".td-description-field");
     if(panel&&field&&!field.contains(event.target))panel.hidden=true;
   });
-  document.getElementById("tdDeleteSavedDescriptionBtn")?.addEventListener("click",tdDeleteSavedDescription);
   document.getElementById("tdSaveFiltersBtn")?.addEventListener("click",tdSaveScanFilters);
   document.getElementById("tdTrain")?.addEventListener("change",loadTelediagnostica);
   document.getElementById("tdSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")loadTelediagnostica()});
