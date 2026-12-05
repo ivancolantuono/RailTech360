@@ -872,8 +872,8 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 @media(max-width:700px){.oi-first-work-date input[type="date"]{transform:none}}
 
 /* Telediagnostica: suggerimenti descrizione completi, senza troncamento nativo del datalist */
-.td-description-field{position:relative}
-.td-saved-suggestions{position:relative;z-index:15;width:100%;max-height:320px;overflow-y:auto;margin-top:5px;border:1px solid #cbd7e5;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(25,45,75,.16)}
+.td-description-field{position:relative;z-index:25}
+.td-saved-suggestions{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:100;width:100%;max-height:320px;overflow-y:auto;margin:0;border:1px solid #cbd7e5;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(25,45,75,.16);overscroll-behavior:contain}
 .td-saved-suggestions[hidden]{display:none!important}
 .td-saved-suggestions button{display:block;width:100%;padding:11px 12px;border:0;border-bottom:1px solid #edf1f6;background:#fff;color:#24364d;text-align:left;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.4;font-size:13px}
 .td-saved-suggestions button:last-child{border-bottom:0}
