@@ -903,6 +903,67 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 .td-selected-chip button{flex:0 0 20px;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:#d7eaff;color:#b42332;font-size:17px;line-height:1}
 .td-selected-chip button:hover{background:#ffdfe3}
 .td-selected-empty{display:none}
+
+/* UX smartphone: menu principale e Telediagnostica */
+@media(max-width:700px){
+  .mobile-bottom-nav{
+    grid-template-columns:repeat(4,minmax(0,1fr))!important;
+    padding:7px 8px calc(7px + env(safe-area-inset-bottom))!important;
+    background:rgba(13,25,43,.98)!important;
+    border-top:1px solid #31445f!important;
+    box-shadow:0 -8px 26px rgba(10,25,45,.18)!important;
+  }
+  .mobile-bottom-nav button{min-height:53px!important;border-radius:13px!important;font-size:10px!important}
+  .mobile-bottom-nav button.active{background:#1d4169!important;color:#fff!important;box-shadow:inset 0 0 0 1px #438bd0}
+  .mobile-bottom-nav button[data-page="telediagnostica"] .nav-emoji{filter:drop-shadow(0 1px 3px #2c83d6)}
+  .mobile-tools-sheet{padding-top:12px!important}
+  .mobile-tools-heading{position:sticky;top:-12px;z-index:2;background:#101b2e;padding:8px 0 12px!important}
+  .mobile-tools-group-title{padding:7px 3px!important}
+  .mobile-tools-grid button{min-height:62px!important}
+  .td-page{gap:12px!important}
+  .td-filter-card{border:1px solid #d5e1ee!important;box-shadow:0 4px 16px rgba(25,55,90,.07)!important}
+  .td-filter-card>.card{background:#f7faff!important;border:1px solid #dce8f4!important}
+  .td-filter-card .card-head{align-items:flex-start!important;flex-wrap:wrap!important}
+  .td-filter-card .card-head h2{font-size:15px!important;color:#193b60!important}
+  #tdConfigStatus{font-size:10px!important}
+  .td-filter-card .field label{font-size:12px!important;color:#314c69!important}
+  .td-filter-card input{border-radius:11px!important;background:#fff!important}
+  .td-selected-descriptions{gap:6px!important}
+  .td-selected-chip{font-size:12px!important;padding:7px 8px 7px 10px!important}
+  .td-filter-card .form-actions{grid-template-columns:1fr 1fr!important}
+  .td-filter-card .form-actions .btn{min-height:46px!important;font-size:13px!important}
+  .td-run-controls{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)!important;gap:8px!important}
+  #tdRunTrain{grid-column:1/-1!important;min-height:46px!important;border-radius:11px!important}
+  #tdRunBtn{grid-column:1/-1!important;min-height:49px!important;border-radius:11px!important;font-size:14px!important;font-weight:800!important;box-shadow:0 3px 8px rgba(22,119,210,.18)}
+  #tdRunMessage{grid-column:1/-1!important;padding:9px 10px!important;border-radius:9px;background:#edf5fd;color:#345675!important;font-size:11px!important}
+  #tdMessage{padding:10px 11px!important;margin-top:8px!important;border:1px solid #e0e9f2;border-radius:10px;background:#f8fbff;font-size:12px!important;line-height:1.45}
+  .td-table tbody{gap:12px!important}
+  .td-table tbody tr.td-event-row{
+    grid-template-columns:34px minmax(0,1fr)!important;
+    gap:8px 10px!important;padding:13px!important;
+    border:1px solid #d6e2ef!important;border-radius:14px!important;
+    box-shadow:0 3px 12px rgba(25,55,90,.07)!important;
+  }
+  .td-table tbody tr.td-event-row td:nth-child(1){grid-column:1!important;grid-row:1!important}
+  .td-table tbody tr.td-event-row td:nth-child(2){grid-column:2!important;grid-row:1!important}
+  .td-table tbody tr.td-event-row td:nth-child(3){grid-column:1/-1!important;grid-row:2!important;padding:10px 0 11px!important;border-top:1px solid #edf1f6!important;border-bottom:1px solid #edf1f6!important}
+  .td-table tbody tr.td-event-row td:nth-child(n+4){padding:8px 9px!important;min-height:55px!important}
+  .td-table tbody tr.td-event-row td:nth-child(7){grid-column:1/-1!important}
+  .td-table tbody tr.td-event-row td:nth-child(8){grid-column:1/-1!important}
+  .td-table tbody tr.td-event-row td:nth-child(9){grid-column:1/-1!important;background:#edf7f1!important;border-color:#cfe8d8!important}
+  .td-table tbody tr.td-event-row td:nth-child(9)::before{color:#38734b!important}
+  .td-main-train{font-size:15px!important;color:#15558d!important}
+  .td-main-event{font-size:14px!important;line-height:1.4!important;color:#1e3550!important}
+  .td-main-desc{font-size:12px!important;color:#52677f!important}
+  .td-detail-panel{padding:13px!important}
+  .td-detail-heading{font-size:10px!important}
+  .td-detail-description{font-size:12px!important;line-height:1.5!important}
+}
+@media(max-width:380px){
+  .td-filter-card .form-actions{grid-template-columns:1fr!important}
+  .td-table tbody tr.td-event-row td:nth-child(n+4){grid-column:1/-1!important}
+}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -2420,7 +2481,7 @@ function initTelediagnostica(){
   },15000);
 }
 
-function render(){document.getElementById("crumbCurrent").textContent=pages[currentPage];document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===currentPage));const activeGroup={cercaComponente:"magazzino",catalogoRicambi:"magazzino",openitem:"openitem",archivioScadenze:"scadenze",ricercaPdf:"scadenze",sensori:"diagnostica",fde:"diagnostica",ccm:"diagnostica",mcm:"diagnostica",lcm:"diagnostica"}[currentPage];document.querySelectorAll("#nav details.nav-group").forEach(g=>{g.open=g.dataset.group===activeGroup});const f={cercaComponente:cercaComponentePage,catalogoRicambi:()=>ricercaPdfPage(true),openitem:openitemPage,archivioScadenze:archivioScadenzePage,ricercaPdf:ricercaPdfPage,sensori:sensoriPage,fde:fdePage,ccm:ccmPage,mcm:mcmPage,lcm:lcmPage,telediagnostica:telediagnosticaPage};dropboxPdfSearchSource=currentPage==="catalogoRicambi"?"catalogo":"scadenze";if(currentPage==="catalogoRicambi"){dropboxCurrentPath=null;dropboxPathHistory=[];}content.innerHTML=f[currentPage]();if(currentPage==="archivioScadenze"||currentPage==="ricercaPdf"||currentPage==="catalogoRicambi")initDropboxBrowser();if(currentPage==="telediagnostica")initTelediagnostica();const s=document.getElementById("globalSearch");if(s)s.addEventListener("input",()=>{let q=s.value.toLowerCase();document.querySelectorAll("tbody tr").forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?"":"none")})}
+function render(){document.getElementById("crumbCurrent").textContent=pages[currentPage];document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===currentPage));const activeGroup={cercaComponente:"magazzino",catalogoRicambi:"magazzino",openitem:"openitem",archivioScadenze:"scadenze",ricercaPdf:"scadenze",sensori:"diagnostica",fde:"diagnostica",ccm:"diagnostica",mcm:"diagnostica",lcm:"diagnostica",telediagnostica:"diagnostica"}[currentPage];document.querySelectorAll("#nav details.nav-group").forEach(g=>{g.open=g.dataset.group===activeGroup});const f={cercaComponente:cercaComponentePage,catalogoRicambi:()=>ricercaPdfPage(true),openitem:openitemPage,archivioScadenze:archivioScadenzePage,ricercaPdf:ricercaPdfPage,sensori:sensoriPage,fde:fdePage,ccm:ccmPage,mcm:mcmPage,lcm:lcmPage,telediagnostica:telediagnosticaPage};dropboxPdfSearchSource=currentPage==="catalogoRicambi"?"catalogo":"scadenze";if(currentPage==="catalogoRicambi"){dropboxCurrentPath=null;dropboxPathHistory=[];}content.innerHTML=f[currentPage]();if(currentPage==="archivioScadenze"||currentPage==="ricercaPdf"||currentPage==="catalogoRicambi")initDropboxBrowser();if(currentPage==="telediagnostica")initTelediagnostica();const s=document.getElementById("globalSearch");if(s)s.addEventListener("input",()=>{let q=s.value.toLowerCase();document.querySelectorAll("tbody tr").forEach(r=>r.style.display=r.innerText.toLowerCase().includes(q)?"":"none")})}
 function go(p){if(p!=="telediagnostica"&&window.__tdMonitorTimer){clearInterval(window.__tdMonitorTimer);window.__tdMonitorTimer=null;}currentPage=p;render();document.getElementById("sidebar").classList.remove("open");window.scrollTo(0,0);if(p==="openitem")loadOpenItems()}
 document.getElementById("nav").addEventListener("click",e=>{let b=e.target.closest("button[data-page]");if(b)go(b.dataset.page)});
 document.getElementById("menuBtn").addEventListener("click",()=>document.getElementById("sidebar").classList.toggle("open"));
@@ -2878,9 +2939,9 @@ document.addEventListener("change",function(e){
   if(!nav || document.getElementById('mobileBottomNav')) return;
   const all=[...nav.querySelectorAll('button[data-page]')].map(b=>({page:b.dataset.page,label:b.textContent.trim(),icon:b.querySelector('.ico')?.textContent.trim()||'•'}));
   const shortcuts=[
-    {page:'cercaComponente',label:'Cerca',icon:'⌕'},
+    {page:'telediagnostica',label:'Teledia',icon:'📡'},
     {page:'openitem',label:'Open Item',icon:'⚠'},
-    {page:'sensori',label:'Sensori',icon:'⌁'},
+    {page:'cercaComponente',label:'Cerca',icon:'⌕'},
     {page:'__more',label:'Menu',icon:'☰'}
   ];
   const bar=document.createElement('nav');bar.className='mobile-bottom-nav';bar.id='mobileBottomNav';bar.setAttribute('aria-label','Navigazione principale mobile');
@@ -2912,7 +2973,7 @@ document.addEventListener("change",function(e){
   });
   function openTools(){backdrop.classList.add('open');sheet.classList.add('open');document.body.style.overflow='hidden';sheet.querySelector('.mobile-tools-close')?.focus();}
   function closeTools(){backdrop.classList.remove('open');sheet.classList.remove('open');document.body.style.overflow='';}
-  function updateActive(){const page=window.currentPage||document.querySelector('#nav button.active')?.dataset.page;bar.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.page===page||(b.dataset.page==='__more'&&all.some(x=>x.page===page&&!['cercaComponente','openitem','sensori'].includes(page)))));sheet.querySelectorAll('.mobile-tools-grid button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));}
+  function updateActive(){const page=window.currentPage||document.querySelector('#nav button.active')?.dataset.page;bar.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.page===page||(b.dataset.page==='__more'&&all.some(x=>x.page===page&&!['telediagnostica','cercaComponente','openitem'].includes(page)))));sheet.querySelectorAll('.mobile-tools-grid button').forEach(b=>b.classList.toggle('active',b.dataset.page===page));}
   const originalGo=window.go;
   if(typeof originalGo==='function')window.go=function(page){originalGo(page);updateActive()};
   document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTools()});
