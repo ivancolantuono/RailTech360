@@ -894,6 +894,15 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 .td-saved-filter-select:hover,.td-saved-filter-select:focus{background:#35475d;outline:0}
 .td-saved-filter-remove{flex:0 0 38px;width:38px;align-self:center;height:38px;border:0;border-radius:8px;background:transparent;color:#ff8793;font-size:25px;line-height:1}
 .td-saved-filter-remove:hover,.td-saved-filter-remove:focus{background:rgba(255,110,125,.16);color:#fff;outline:0}
+
+
+/* Telediagnostica: descrizioni multiple selezionate */
+.td-selected-descriptions{display:flex;flex-wrap:wrap;gap:7px;margin:0 0 8px;min-width:0}
+.td-selected-chip{display:inline-flex;align-items:flex-start;gap:7px;max-width:100%;padding:6px 8px 6px 10px;border:1px solid #b9d8f4;border-radius:9px;background:#eaf4ff;color:#174d7b;font-size:12px;line-height:1.35}
+.td-selected-chip span{min-width:0;overflow-wrap:anywhere}
+.td-selected-chip button{flex:0 0 20px;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:#d7eaff;color:#b42332;font-size:17px;line-height:1}
+.td-selected-chip button:hover{background:#ffdfe3}
+.td-selected-empty{display:none}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1845,17 +1854,18 @@ function telediagnosticaPage(){
         <div class="form-grid">
           <div class="field">
             <label for="tdFilterEventName">Nome evento contiene</label>
-            <input id="tdFilterEventName" type="text" placeholder="Es. *dia*">
+            <input id="tdFilterEventName" type="text" placeholder="Es. dia">
           </div>
           <div class="field td-description-field">
             <label for="tdFilterDescription">Descrizione contiene</label>
+            <div id="tdSelectedDescriptions" class="td-selected-descriptions" aria-live="polite"></div>
             <div class="td-description-input-row">
-              <input id="tdFilterDescription" type="text" placeholder="Es. *Apertura*" autocomplete="off" aria-autocomplete="list" aria-controls="tdSavedDescriptions">
+              <input id="tdFilterDescription" type="text" placeholder="Cerca o scrivi una descrizione, poi premi Invio" autocomplete="off" aria-autocomplete="list" aria-controls="tdSavedDescriptions">
             </div>
             <div id="tdSavedDescriptions" class="td-saved-suggestions" role="listbox" hidden></div>
           </div>
         </div>
-        <div class="muted tiny" style="margin-top:9px">In Descrizione contiene puoi digitare un testo oppure scegliere un filtro salvato dai suggerimenti. Puoi compilare uno o entrambi i criteri; se li compili entrambi, devono essere soddisfatti entrambi. Almeno un criterio è obbligatorio. Puoi eliminare un filtro salvato selezionandolo nel campo.</div>
+        <div class="muted tiny" style="margin-top:9px">In Descrizione contiene puoi selezionare più filtri salvati oppure digitare una descrizione e premere Invio. La ricerca trova gli eventi che corrispondono ad almeno una descrizione (OR). Il Nome evento è facoltativo; se compilato, viene applicato insieme alle descrizioni.</div>
         <div class="form-actions" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn primary" id="tdSaveFiltersBtn" type="button">Salva criteri</button>
           <button class="btn" id="tdRefreshBtn" type="button">↻ Aggiorna</button>
@@ -2038,12 +2048,50 @@ function tdGetPrimarySearch(ricerche){
   const list=Array.isArray(ricerche)?ricerche:[];
   return list.find(item=>String(item?.id||"")==="principale")||list.find(item=>item?.attiva!==false)||null;
 }
+window.tdSelectedDescriptions=window.tdSelectedDescriptions||[];
+function tdGetSelectedDescriptions(){
+  return [...new Set((window.tdSelectedDescriptions||[]).map(value=>String(value??"").trim()).filter(Boolean))];
+}
+function tdRenderSelectedDescriptions(){
+  const host=document.getElementById("tdSelectedDescriptions");
+  if(!host)return;
+  host.innerHTML="";
+  tdGetSelectedDescriptions().forEach(value=>{
+    const chip=document.createElement("div");
+    chip.className="td-selected-chip";
+    const label=document.createElement("span");
+    label.textContent=value;
+    const remove=document.createElement("button");
+    remove.type="button";
+    remove.textContent="×";
+    remove.title="Rimuovi dalla selezione";
+    remove.setAttribute("aria-label","Rimuovi filtro selezionato: "+value);
+    remove.addEventListener("click",()=>{
+      window.tdSelectedDescriptions=tdGetSelectedDescriptions().filter(item=>item!==value);
+      tdRenderSelectedDescriptions();
+    });
+    chip.append(label,remove);
+    host.appendChild(chip);
+  });
+}
+function tdAddSelectedDescription(value){
+  const clean=String(value??"").trim();
+  if(!clean)return;
+  const current=tdGetSelectedDescriptions();
+  if(!current.some(item=>item.toLocaleLowerCase("it")===clean.toLocaleLowerCase("it"))){
+    window.tdSelectedDescriptions=[...current,clean];
+    tdRenderSelectedDescriptions();
+  }
+  const input=document.getElementById("tdFilterDescription");
+  if(input)input.value="";
+}
 function tdRenderSavedDescriptions(primary){
   const panel=document.getElementById("tdSavedDescriptions");
   if(!panel)return;
   const saved=Array.isArray(primary?.descrizioni_salvate)?primary.descrizioni_salvate:[];
   const values=[...new Set(saved.map(value=>String(value??"").trim()).filter(Boolean))];
   panel._savedValues=values;
+  tdRenderSelectedDescriptions();
   tdRenderDescriptionSuggestions();
 }
 function tdRenderDescriptionSuggestions(){
@@ -2052,7 +2100,8 @@ function tdRenderDescriptionSuggestions(){
   if(!input||!panel)return;
   const values=panel._savedValues||[];
   const needle=input.value.trim().toLocaleLowerCase("it");
-  const matches=values.filter(value=>!needle||value.toLocaleLowerCase("it").includes(needle));
+  const selected=tdGetSelectedDescriptions().map(value=>value.toLocaleLowerCase("it"));
+  const matches=values.filter(value=>!selected.includes(value.toLocaleLowerCase("it"))&&(!needle||value.toLocaleLowerCase("it").includes(needle)));
   panel.innerHTML="";
   if(!matches.length){
     panel.hidden=true;
@@ -2068,7 +2117,7 @@ function tdRenderDescriptionSuggestions(){
     option.textContent=value;
     option.addEventListener("mousedown",event=>event.preventDefault());
     option.addEventListener("click",()=>{
-      input.value=value;
+      tdAddSelectedDescription(value);
       panel.hidden=true;
     });
     const remove=document.createElement("button");
@@ -2145,7 +2194,10 @@ async function tdLoadScanFilters(){
     if(!data)throw new Error("Configurazione Telediagnostica non trovata.");
     const primary=tdGetPrimarySearch(data.ricerche);
     nameInput.value=String(primary?.nome_evento??"");
-    descriptionInput.value=String(primary?.descrizione??"");
+    descriptionInput.value="";
+    window.tdSelectedDescriptions=Array.isArray(primary?.descrizioni)
+      ? primary.descrizioni.map(value=>String(value??"").trim()).filter(Boolean)
+      : (String(primary?.descrizione??"").trim()?[String(primary.descrizione).trim()]:[]);
     tdRenderSavedDescriptions(primary);
     status.textContent="Filtri caricati da Supabase";
     status.classList.add("ok");
@@ -2161,11 +2213,13 @@ async function tdSaveScanFilters(){
   const button=document.getElementById("tdSaveFiltersBtn");
   if(!status||!nameInput||!descriptionInput||!button)return;
   const eventName=nameInput.value.trim();
-  const description=descriptionInput.value.trim();
-  if(!eventName&&!description){
+  const pendingDescription=descriptionInput.value.trim();
+  if(pendingDescription)tdAddSelectedDescription(pendingDescription);
+  const descriptions=tdGetSelectedDescriptions();
+  if(!eventName&&!descriptions.length){
     status.textContent="Inserisci almeno un criterio";
     status.classList.remove("ok");
-    toast("Compila Nome evento oppure Descrizione.");
+    toast("Inserisci il Nome evento oppure almeno una Descrizione.");
     return;
   }
   button.disabled=true;
@@ -2187,8 +2241,8 @@ async function tdSaveScanFilters(){
       index=0;
     }
     const previousDescriptions=Array.isArray(ricerche[index]?.descrizioni_salvate)?ricerche[index].descrizioni_salvate:[];
-    const savedDescriptions=[...new Set([...previousDescriptions,description].map(value=>String(value??"").trim()).filter(Boolean))];
-    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:description,descrizioni_salvate:savedDescriptions,attiva:true};
+    const savedDescriptions=[...new Set([...previousDescriptions,...descriptions].map(value=>String(value??"").trim()).filter(Boolean))];
+    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:descriptions[0]||"",descrizioni,descrizioni_salvate:savedDescriptions,attiva:true};
     const {error:updateError}=await client.from("telediagnostica_config")
       .update({ricerche,updated_at:new Date().toISOString()}).eq("id",1);
     if(updateError)throw updateError;
@@ -2241,8 +2295,10 @@ async function loadTelediagnosticaScanStatus(){
     if(scanDate)summary+=` · Ultima scansione: ${tdFormatDate(scanDate)}`;
     if(lastFilters){
       const usedName=String(lastFilters.nome_evento||"").trim()||"—";
-      const usedDescription=String(lastFilters.descrizione||"").trim()||"—";
-      summary+=` · Filtri usati: Nome «${usedName}» · Descrizione «${usedDescription}»`;
+      const usedDescriptions=Array.isArray(lastFilters.descrizioni)&&lastFilters.descrizioni.length
+        ?lastFilters.descrizioni.map(value=>String(value??"").trim()).filter(Boolean)
+        :(String(lastFilters.descrizione||"").trim()?[String(lastFilters.descrizione).trim()]:[]);
+      summary+=` · Filtri usati: Nome «${usedName}» · Descrizioni «${usedDescriptions.join(" OR ")||"—"}»`;
       statusEl.dataset.lastFilters=JSON.stringify(lastFilters);
     }else{
       statusEl.dataset.lastFilters="";
@@ -2275,8 +2331,10 @@ async function startTelediagnosticaScan(){
     // Riutilizza il client autenticato dell'app per evitare istanze Supabase duplicate.
     const client=getAuthClient();
     const eventName=document.getElementById("tdFilterEventName")?.value.trim()||"";
-    const description=document.getElementById("tdFilterDescription")?.value.trim()||"";
-    if(!eventName&&!description)throw new Error("Inserisci almeno un criterio di ricerca prima di avviare la scansione.");
+    const pendingDescription=document.getElementById("tdFilterDescription")?.value.trim()||"";
+    if(pendingDescription)tdAddSelectedDescription(pendingDescription);
+    const descriptions=tdGetSelectedDescriptions();
+    if(!eventName&&!descriptions.length)throw new Error("Inserisci almeno un criterio di ricerca prima di avviare la scansione.");
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
     if(sessionError)throw sessionError;
     if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
@@ -2285,8 +2343,10 @@ async function startTelediagnosticaScan(){
     if(filterError)throw filterError;
     const savedSearch=tdGetPrimarySearch(filterConfig?.ricerche);
     const savedName=String(savedSearch?.nome_evento??"").trim();
-    const savedDescription=String(savedSearch?.descrizione??"").trim();
-    if(savedName!==eventName||savedDescription!==description){
+    const savedDescriptions=Array.isArray(savedSearch?.descrizioni)
+      ?savedSearch.descrizioni.map(value=>String(value??"").trim()).filter(Boolean)
+      :(String(savedSearch?.descrizione??"").trim()?[String(savedSearch.descrizione).trim()]:[]);
+    if(savedName!==eventName||JSON.stringify(savedDescriptions)!==JSON.stringify(descriptions)){
       throw new Error("I criteri visualizzati non sono ancora salvati. Premi prima «Salva criteri».");
     }
     const {data,error}=await client.functions.invoke("telediagnostica-dispatch",{body:{train}});
@@ -2294,7 +2354,8 @@ async function startTelediagnosticaScan(){
     if(!data?.success)throw new Error(data?.error||"GitHub non ha accettato la richiesta.");
     const scanSnapshot={
       nome_evento:eventName,
-      descrizione:description,
+      descrizione:descriptions[0]||"",
+      descrizioni,
       treno:train,
       richiesta_il:new Date().toISOString()
     };
@@ -2328,6 +2389,13 @@ function initTelediagnostica(){
   const tdDescriptionInput=document.getElementById("tdFilterDescription");
   tdDescriptionInput?.addEventListener("focus",tdRenderDescriptionSuggestions);
   tdDescriptionInput?.addEventListener("input",tdRenderDescriptionSuggestions);
+  tdDescriptionInput?.addEventListener("keydown",event=>{
+    if(event.key==="Enter"){
+      event.preventDefault();
+      tdAddSelectedDescription(tdDescriptionInput.value);
+      tdRenderDescriptionSuggestions();
+    }
+  });
   document.getElementById("tdSavedDescriptions")?.addEventListener("click",event=>event.stopPropagation());
   document.addEventListener("click",event=>{
     const panel=document.getElementById("tdSavedDescriptions");
