@@ -879,6 +879,13 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 .td-saved-suggestions button:last-child{border-bottom:0}
 .td-saved-suggestions button:hover,.td-saved-suggestions button:focus{background:#edf6ff;outline:0}
 @media(max-width:700px){.td-saved-suggestions{max-height:45vh}.td-saved-suggestions button{font-size:14px;padding:13px 12px}}
+
+/* Campo descrizione con eliminazione rapida del filtro salvato */
+.td-description-input-row{display:flex;align-items:stretch;gap:6px;width:100%;min-width:0}
+.td-description-input-row input{flex:1 1 auto;min-width:0;width:100%}
+.td-delete-filter-x{flex:0 0 42px;width:42px;min-width:42px;border:1px solid #e3b7bd;border-radius:8px;background:#fff3f4;color:#b42332;font-size:25px;line-height:1;font-weight:500;display:grid;place-items:center}
+.td-delete-filter-x:hover:not(:disabled){background:#ffe3e6;border-color:#d98993}
+.td-delete-filter-x:disabled{opacity:.35;cursor:not-allowed}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1834,9 +1841,11 @@ function telediagnosticaPage(){
           </div>
           <div class="field td-description-field">
             <label for="tdFilterDescription">Descrizione contiene</label>
-            <input id="tdFilterDescription" type="text" placeholder="Es. apertura" autocomplete="off" aria-autocomplete="list" aria-controls="tdSavedDescriptions">
+            <div class="td-description-input-row">
+              <input id="tdFilterDescription" type="text" placeholder="Es. apertura" autocomplete="off" aria-autocomplete="list" aria-controls="tdSavedDescriptions">
+              <button class="td-delete-filter-x" id="tdDeleteSavedDescriptionBtn" type="button" disabled title="Elimina questo filtro salvato" aria-label="Elimina filtro salvato">×</button>
+            </div>
             <div id="tdSavedDescriptions" class="td-saved-suggestions" role="listbox" hidden></div>
-            <button class="btn small-action" id="tdDeleteSavedDescriptionBtn" type="button" disabled>Elimina filtro salvato selezionato</button>
           </div>
         </div>
         <div class="muted tiny" style="margin-top:9px">In Descrizione contiene puoi digitare un testo oppure scegliere un filtro salvato dai suggerimenti. Puoi compilare uno o entrambi i criteri; se li compili entrambi, devono essere soddisfatti entrambi. Almeno un criterio è obbligatorio. Puoi eliminare un filtro salvato selezionandolo nel campo.</div>
@@ -2210,12 +2219,29 @@ async function loadTelediagnosticaScanStatus(){
       return;
     }
     const latest=runs[0];
+    let lastFilters=null;
+    try{
+      const {data:cfgRow,error:cfgError}=await client.from("telediagnostica_config")
+        .select("ricerche").eq("id",1).single();
+      if(!cfgError){
+        const primary=tdGetPrimarySearch(cfgRow?.ricerche);
+        lastFilters=primary?.ultima_scansione_filtri||null;
+      }
+    }catch(_){}
     const label=tdScanStatusLabel(latest.status,latest.conclusion);
     const active=latest.status==="queued"||latest.status==="in_progress";
     const scanDate=latest.run_started_at||latest.created_at||latest.updated_at;
     const targetLabel=tdScanTargetLabel(latest);
     let summary=`Stato scansione: ${label} · ${targetLabel}`;
     if(scanDate)summary+=` · Ultima scansione: ${tdFormatDate(scanDate)}`;
+    if(lastFilters){
+      const usedName=String(lastFilters.nome_evento||"").trim()||"—";
+      const usedDescription=String(lastFilters.descrizione||"").trim()||"—";
+      summary+=` · Filtri usati: Nome «${usedName}» · Descrizione «${usedDescription}»`;
+      statusEl.dataset.lastFilters=JSON.stringify(lastFilters);
+    }else{
+      statusEl.dataset.lastFilters="";
+    }
     if(latest.conclusion==="failure"&&data.failed_job){
       const failed=data.failed_job;
       const trainMatch=String(failed.name||"").match(/\((10[1-9]|11[0-3])\)/);
@@ -2261,6 +2287,18 @@ async function startTelediagnosticaScan(){
     const {data,error}=await client.functions.invoke("telediagnostica-dispatch",{body:{train}});
     if(error)throw error;
     if(!data?.success)throw new Error(data?.error||"GitHub non ha accettato la richiesta.");
+    const scanSnapshot={
+      nome_evento:eventName,
+      descrizione:description,
+      treno:train,
+      richiesta_il:new Date().toISOString()
+    };
+    const updatedSearch={...savedSearch,ultima_scansione_filtri:scanSnapshot};
+    const updatedSearches=(Array.isArray(filterConfig?.ricerche)?filterConfig.ricerche:[])
+      .map(item=>String(item?.id||"")==="principale"?updatedSearch:item);
+    const {error:snapshotError}=await client.from("telediagnostica_config")
+      .update({ricerche:updatedSearches}).eq("id",1);
+    if(snapshotError)console.warn("Impossibile salvare i filtri dell'ultima scansione:",snapshotError);
     message.textContent="Stato scansione: richiesta inviata · In coda";
     message.style.color="#9a6700";
     setTimeout(loadTelediagnosticaScanStatus,2500);
