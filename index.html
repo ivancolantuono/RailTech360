@@ -1774,8 +1774,9 @@ function telediagnosticaPage(){
           </div>
         </div>
         <div class="muted tiny" style="margin-top:9px">Puoi scegliere un solo filtro descrizione salvato alla volta oppure inserire un testo manualmente. Puoi compilare uno o entrambi i criteri; se li compili entrambi, devono essere soddisfatti entrambi. Almeno un criterio è obbligatorio. Le descrizioni salvate restano disponibili per le scansioni successive.</div>
-        <div class="form-actions" style="margin-top:12px">
+        <div class="form-actions" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn primary" id="tdSaveFiltersBtn" type="button">Salva criteri</button>
+          <button class="btn" id="tdRefreshBtn" type="button">↻ Aggiorna</button>
         </div>
       </div>
       <div class="td-run-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
