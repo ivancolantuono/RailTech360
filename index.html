@@ -870,6 +870,15 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 .oi-first-work-date input[type="date"]{transform:translateY(-14px)}
 .oi-new-first-work-date input[type="date"]{transform:translateY(-20px)}
 @media(max-width:700px){.oi-first-work-date input[type="date"]{transform:none}}
+
+/* Telediagnostica: suggerimenti descrizione completi, senza troncamento nativo del datalist */
+.td-description-field{position:relative}
+.td-saved-suggestions{position:relative;z-index:15;width:100%;max-height:320px;overflow-y:auto;margin-top:5px;border:1px solid #cbd7e5;border-radius:10px;background:#fff;box-shadow:0 8px 24px rgba(25,45,75,.16)}
+.td-saved-suggestions[hidden]{display:none!important}
+.td-saved-suggestions button{display:block;width:100%;padding:11px 12px;border:0;border-bottom:1px solid #edf1f6;background:#fff;color:#24364d;text-align:left;white-space:normal;overflow-wrap:anywhere;word-break:break-word;line-height:1.4;font-size:13px}
+.td-saved-suggestions button:last-child{border-bottom:0}
+.td-saved-suggestions button:hover,.td-saved-suggestions button:focus{background:#edf6ff;outline:0}
+@media(max-width:700px){.td-saved-suggestions{max-height:45vh}.td-saved-suggestions button{font-size:14px;padding:13px 12px}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1823,10 +1832,10 @@ function telediagnosticaPage(){
             <label for="tdFilterEventName">Nome evento contiene</label>
             <input id="tdFilterEventName" type="text" placeholder="Es. dia">
           </div>
-          <div class="field">
+          <div class="field td-description-field">
             <label for="tdFilterDescription">Descrizione contiene</label>
-            <input id="tdFilterDescription" type="text" list="tdSavedDescriptions" placeholder="Es. apertura" autocomplete="off">
-            <datalist id="tdSavedDescriptions"></datalist>
+            <input id="tdFilterDescription" type="text" placeholder="Es. apertura" autocomplete="off" aria-autocomplete="list" aria-controls="tdSavedDescriptions">
+            <div id="tdSavedDescriptions" class="td-saved-suggestions" role="listbox" hidden></div>
             <button class="btn small-action" id="tdDeleteSavedDescriptionBtn" type="button" disabled>Elimina filtro salvato selezionato</button>
           </div>
         </div>
@@ -2018,25 +2027,48 @@ function tdGetPrimarySearch(ricerche){
   return list.find(item=>String(item?.id||"")==="principale")||list.find(item=>item?.attiva!==false)||null;
 }
 function tdRenderSavedDescriptions(primary){
-  const list=document.getElementById("tdSavedDescriptions");
-  if(!list)return;
+  const panel=document.getElementById("tdSavedDescriptions");
+  if(!panel)return;
   const saved=Array.isArray(primary?.descrizioni_salvate)?primary.descrizioni_salvate:[];
   const values=[...new Set(saved.map(value=>String(value??"").trim()).filter(Boolean))];
-  list.innerHTML="";
-  values.forEach(value=>{
-    const option=document.createElement("option");
-    option.value=value;
-    list.appendChild(option);
-  });
+  panel._savedValues=values;
+  tdRenderDescriptionSuggestions();
   tdUpdateDeleteSavedDescriptionButton();
+}
+function tdRenderDescriptionSuggestions(){
+  const input=document.getElementById("tdFilterDescription");
+  const panel=document.getElementById("tdSavedDescriptions");
+  if(!input||!panel)return;
+  const values=panel._savedValues||[];
+  const needle=input.value.trim().toLocaleLowerCase("it");
+  const matches=values.filter(value=>!needle||value.toLocaleLowerCase("it").includes(needle));
+  panel.innerHTML="";
+  if(!matches.length){
+    panel.hidden=true;
+    return;
+  }
+  matches.forEach(value=>{
+    const option=document.createElement("button");
+    option.type="button";
+    option.setAttribute("role","option");
+    option.textContent=value;
+    option.addEventListener("mousedown",event=>event.preventDefault());
+    option.addEventListener("click",()=>{
+      input.value=value;
+      panel.hidden=true;
+      tdUpdateDeleteSavedDescriptionButton();
+    });
+    panel.appendChild(option);
+  });
+  panel.hidden=false;
 }
 function tdUpdateDeleteSavedDescriptionButton(){
   const input=document.getElementById("tdFilterDescription");
   const button=document.getElementById("tdDeleteSavedDescriptionBtn");
-  const list=document.getElementById("tdSavedDescriptions");
-  if(!input||!button||!list)return;
+  const panel=document.getElementById("tdSavedDescriptions");
+  if(!input||!button||!panel)return;
   const value=input.value.trim();
-  const exists=Array.from(list.options).some(option=>option.value===value);
+  const exists=(panel._savedValues||[]).some(saved=>saved===value);
   button.disabled=!value||!exists;
 }
 async function tdDeleteSavedDescription(){
@@ -2250,7 +2282,18 @@ function initTelediagnostica(){
     tdLoadScanFilters();
   });
   document.getElementById("tdRunBtn")?.addEventListener("click",startTelediagnosticaScan);
-  document.getElementById("tdFilterDescription")?.addEventListener("input",tdUpdateDeleteSavedDescriptionButton);
+  const tdDescriptionInput=document.getElementById("tdFilterDescription");
+  tdDescriptionInput?.addEventListener("focus",tdRenderDescriptionSuggestions);
+  tdDescriptionInput?.addEventListener("input",()=>{
+    tdUpdateDeleteSavedDescriptionButton();
+    tdRenderDescriptionSuggestions();
+  });
+  document.getElementById("tdSavedDescriptions")?.addEventListener("click",event=>event.stopPropagation());
+  document.addEventListener("click",event=>{
+    const panel=document.getElementById("tdSavedDescriptions");
+    const field=document.querySelector(".td-description-field");
+    if(panel&&field&&!field.contains(event.target))panel.hidden=true;
+  });
   document.getElementById("tdDeleteSavedDescriptionBtn")?.addEventListener("click",tdDeleteSavedDescription);
   document.getElementById("tdSaveFiltersBtn")?.addEventListener("click",tdSaveScanFilters);
   document.getElementById("tdTrain")?.addEventListener("change",loadTelediagnostica);
