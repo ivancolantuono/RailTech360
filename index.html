@@ -881,11 +881,12 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
 @media(max-width:700px){.td-saved-suggestions{max-height:45vh}.td-saved-suggestions button{font-size:14px;padding:13px 12px}}
 
 /* Campo descrizione con eliminazione rapida del filtro salvato */
-.td-description-input-row{display:flex;align-items:stretch;gap:6px;width:100%;min-width:0}
-.td-description-input-row input{flex:1 1 auto;min-width:0;width:100%}
-.td-delete-filter-x{flex:0 0 42px;width:42px;min-width:42px;border:1px solid #e3b7bd;border-radius:8px;background:#fff3f4;color:#b42332;font-size:25px;line-height:1;font-weight:500;display:grid;place-items:center}
-.td-delete-filter-x:hover:not(:disabled){background:#ffe3e6;border-color:#d98993}
+.td-description-input-row{position:relative;display:block;width:100%;min-width:0}
+.td-description-input-row input{display:block;width:100%;min-width:0;padding-right:46px!important}
+.td-delete-filter-x{position:absolute;right:7px;top:50%;transform:translateY(-50%);z-index:2;width:30px;height:30px;min-width:30px;padding:0;border:0;border-radius:50%;background:transparent;color:#b42332;font-size:23px;line-height:1;font-weight:500;display:grid;place-items:center}
+.td-delete-filter-x:hover:not(:disabled){background:#fff0f1}
 .td-delete-filter-x:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:700px){.td-delete-filter-x{width:34px;height:34px;min-width:34px;right:5px}}
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -1864,10 +1865,6 @@ function telediagnosticaPage(){
       </div>
       <div id="tdMessage" class="td-message" role="status">Caricamento eventi Telediagnostica…</div>
     </div>
-    <div class="grid kpis td-kpis">
-      <div class="card"><div class="kpi-top">Eventi attivi <span class="kpi-icon">⚠</span></div><div class="kpi-num" id="tdTotal">—</div></div>
-      <div class="card"><div class="kpi-top">Treni interessati <span class="kpi-icon">🚄</span></div><div class="kpi-num" id="tdTrains">—</div></div>
-    </div>
     <div id="tdResults" class="td-results" aria-live="polite"></div>
   </section>`;
 }
@@ -1969,8 +1966,8 @@ async function loadTelediagnostica(){
       ].some(value=>normalize(value).includes(needle)));
     }
 
-    document.getElementById("tdTotal").textContent=rows.length;
-    document.getElementById("tdTrains").textContent=new Set(rows.map(x=>x.train_number).filter(Boolean)).size;
+    const totalEl=document.getElementById("tdTotal"); if(totalEl)totalEl.textContent=rows.length;
+    const trainsEl=document.getElementById("tdTrains"); if(trainsEl)trainsEl.textContent=new Set(rows.map(x=>x.train_number).filter(Boolean)).size;
     if(!rows.length){
       msg.textContent="Nessun risultato recente corrisponde ai criteri salvati su Supabase.";
       out.innerHTML='<div class="card empty">Nessun evento trovato per i criteri attuali negli ultimi 10 giorni. I risultati precedenti non corrispondenti restano nello storico, ma non vengono mostrati qui.</div>';return;
