@@ -1533,13 +1533,53 @@ function dropboxPdfSearchResult(item){
   tdActions.appendChild(actions);tr.append(tdName,tdPage,tdMatches,tdExcerpt,tdActions);host.appendChild(tr);
 }
 async function dropboxDownloadPdf(path,source="scadenze"){
-  const cfg=getSupabaseConfig();if(!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase mancante.");
-  const {data:sessionData}=await getAuthClient().auth.getSession();const accessToken=sessionData?.session?.access_token;
+  const cfg=getSupabaseConfig();
+  if(!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase mancante.");
+
+  const {data:sessionData}=await getAuthClient().auth.getSession();
+  const accessToken=sessionData?.session?.access_token;
   if(!accessToken)throw new Error("Sessione scaduta. Accedi nuovamente a Railway Maintenance.");
-  const response=await fetch(cfg.url.replace(/\/$/,"")+"/functions/v1/smooth-action",{method:"POST",headers:{"Content-Type":"application/json","apikey":cfg.key,"Authorization":"Bearer "+accessToken},body:JSON.stringify({action:"download",path,source})});
-  if(!response.ok){let t=await response.text();throw new Error(`Download PDF non riuscito (${response.status}): ${t.slice(0,180)}`);}
-  const type=response.headers.get("content-type")||"";if(type.includes("application/json")){const d=await response.json();throw new Error(d.error||"Dropbox non ha restituito il PDF.");}
-  return await response.arrayBuffer();
+
+  // Supabase gestisce solo l'autorizzazione e la richiesta del link.
+  // Il contenuto del PDF viene trasferito direttamente da Dropbox al browser.
+  const linkResponse=await fetch(
+    cfg.url.replace(/\/$/,"")+"/functions/v1/smooth-action",
+    {
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "apikey":cfg.key,
+        "Authorization":"Bearer "+accessToken
+      },
+      body:JSON.stringify({action:"download_link",path,source})
+    }
+  );
+
+  const linkData=await linkResponse.json().catch(()=>null);
+  if(!linkResponse.ok||!linkData?.success||!linkData?.link){
+    const detail=linkData?.error||linkData?.message||"Dropbox non ha restituito un collegamento temporaneo.";
+    throw new Error(`Impossibile preparare il download del PDF (${linkResponse.status}): ${detail}`);
+  }
+
+  let pdfResponse;
+  try{
+    pdfResponse=await fetch(linkData.link,{method:"GET",mode:"cors",credentials:"omit"});
+  }catch(err){
+    throw new Error("Dropbox non consente il trasferimento diretto al browser (possibile limitazione CORS o rete). Il PDF non è stato scaricato tramite Supabase.");
+  }
+
+  if(!pdfResponse.ok){
+    throw new Error(`Download diretto da Dropbox non riuscito (HTTP ${pdfResponse.status}). Il link potrebbe essere scaduto: riprova la ricerca.`);
+  }
+
+  const contentType=(pdfResponse.headers.get("content-type")||"").toLowerCase();
+  if(contentType.includes("application/json")||contentType.includes("text/html")){
+    throw new Error("Dropbox ha restituito una pagina di errore invece del PDF.");
+  }
+
+  const buffer=await pdfResponse.arrayBuffer();
+  if(!buffer.byteLength)throw new Error("Il PDF scaricato da Dropbox è vuoto.");
+  return buffer;
 }
 let dropboxPdfFoldersCache=[];
 async function loadDropboxPdfFolders(){
