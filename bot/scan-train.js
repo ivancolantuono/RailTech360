@@ -987,9 +987,8 @@ try {
   await closeCriterion('Nome evento');
 
   // DESCRIZIONE EVENTO: una ricerca separata per ogni filtro selezionato.
-  // I risultati vengono poi uniti e deduplicati (logica OR).
-  await openCriterion('Descrizione evento');
-
+  // Il portale può richiudere il pannello dopo ogni ricerca: lo riapro
+  // all'inizio di ogni iterazione prima di compilare il campo.
   const descriptionsToSearch = cfg.descriptions.length
     ? cfg.descriptions
     : [''];
@@ -1004,6 +1003,11 @@ try {
       `Ricerca descrizione ${index + 1}/${descriptionsToSearch.length}:`,
       description || '(nessun filtro descrizione)'
     );
+
+    // Dopo ogni ricerca il portale può riportare a un'altra vista.
+    // Torno esplicitamente su Eventi e riapro il criterio prima del filtro successivo.
+    await clickTab('Eventi');
+    await openCriterion('Descrizione evento');
 
     const descriptionActual = await setPartialField(
       'Descrizione parziale',
