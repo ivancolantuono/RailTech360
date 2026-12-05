@@ -1824,17 +1824,13 @@ function telediagnosticaPage(){
             <input id="tdFilterEventName" type="text" placeholder="Es. dia">
           </div>
           <div class="field">
-            <label for="tdSavedDescriptions">Filtri descrizione salvati</label>
-            <select id="tdSavedDescriptions">
-              <option value="">Seleziona un filtro salvato…</option>
-            </select>
-          </div>
-          <div class="field">
             <label for="tdFilterDescription">Descrizione contiene</label>
-            <input id="tdFilterDescription" type="text" placeholder="Es. apertura">
+            <input id="tdFilterDescription" type="text" list="tdSavedDescriptions" placeholder="Es. apertura" autocomplete="off">
+            <datalist id="tdSavedDescriptions"></datalist>
+            <button class="btn small-action" id="tdDeleteSavedDescriptionBtn" type="button" disabled>Elimina filtro salvato selezionato</button>
           </div>
         </div>
-        <div class="muted tiny" style="margin-top:9px">Puoi scegliere un solo filtro descrizione salvato alla volta oppure inserire un testo manualmente. Puoi compilare uno o entrambi i criteri; se li compili entrambi, devono essere soddisfatti entrambi. Almeno un criterio è obbligatorio. Le descrizioni salvate restano disponibili per le scansioni successive.</div>
+        <div class="muted tiny" style="margin-top:9px">In Descrizione contiene puoi digitare un testo oppure scegliere un filtro salvato dai suggerimenti. Puoi compilare uno o entrambi i criteri; se li compili entrambi, devono essere soddisfatti entrambi. Almeno un criterio è obbligatorio. Puoi eliminare un filtro salvato selezionandolo nel campo.</div>
         <div class="form-actions" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
           <button class="btn primary" id="tdSaveFiltersBtn" type="button">Salva criteri</button>
           <button class="btn" id="tdRefreshBtn" type="button">↻ Aggiorna</button>
@@ -2022,23 +2018,67 @@ function tdGetPrimarySearch(ricerche){
   return list.find(item=>String(item?.id||"")==="principale")||list.find(item=>item?.attiva!==false)||null;
 }
 function tdRenderSavedDescriptions(primary){
-  const select=document.getElementById("tdSavedDescriptions");
-  if(!select)return;
-  const current=String(primary?.descrizione??"").trim();
+  const list=document.getElementById("tdSavedDescriptions");
+  if(!list)return;
   const saved=Array.isArray(primary?.descrizioni_salvate)?primary.descrizioni_salvate:[];
-  const values=[...new Set([...saved,current].map(value=>String(value??"").trim()).filter(Boolean))];
-  select.innerHTML='<option value="">Seleziona un filtro salvato…</option>'+values.map(value=>{
+  const values=[...new Set(saved.map(value=>String(value??"").trim()).filter(Boolean))];
+  list.innerHTML="";
+  values.forEach(value=>{
     const option=document.createElement("option");
     option.value=value;
-    option.textContent=value;
-    return option.outerHTML;
-  }).join("");
-  select.value=current;
+    list.appendChild(option);
+  });
+  tdUpdateDeleteSavedDescriptionButton();
 }
-function tdSelectSavedDescription(){
-  const select=document.getElementById("tdSavedDescriptions");
+function tdUpdateDeleteSavedDescriptionButton(){
   const input=document.getElementById("tdFilterDescription");
-  if(select&&input&&select.value)input.value=select.value;
+  const button=document.getElementById("tdDeleteSavedDescriptionBtn");
+  const list=document.getElementById("tdSavedDescriptions");
+  if(!input||!button||!list)return;
+  const value=input.value.trim();
+  const exists=Array.from(list.options).some(option=>option.value===value);
+  button.disabled=!value||!exists;
+}
+async function tdDeleteSavedDescription(){
+  const input=document.getElementById("tdFilterDescription");
+  const button=document.getElementById("tdDeleteSavedDescriptionBtn");
+  const status=document.getElementById("tdConfigStatus");
+  if(!input||!button||!status)return;
+  const description=input.value.trim();
+  if(!description)return;
+  if(!window.confirm("Eliminare il filtro salvato? L'operazione non modifica gli eventi già registrati."))return;
+  button.disabled=true;
+  status.textContent="Eliminazione filtro da Supabase…";
+  status.classList.remove("ok");
+  try{
+    const client=getAuthClient();
+    const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
+    const {data:current,error:readError}=await client.from("telediagnostica_config")
+      .select("id,ricerche").eq("id",1).single();
+    if(readError)throw readError;
+    const ricerche=Array.isArray(current?.ricerche)?current.ricerche:[];
+    const index=ricerche.findIndex(item=>String(item?.id||"")==="principale");
+    if(index<0)throw new Error("Configurazione principale non trovata.");
+    const previous=Array.isArray(ricerche[index]?.descrizioni_salvate)?ricerche[index].descrizioni_salvate:[];
+    const updated=previous.filter(value=>String(value??"").trim()!==description);
+    if(updated.length===previous.length)throw new Error("Il filtro selezionato non risulta più salvato.");
+    ricerche[index]={...ricerche[index],descrizioni_salvate:updated};
+    const {error:updateError}=await client.from("telediagnostica_config")
+      .update({ricerche,updated_at:new Date().toISOString()}).eq("id",1);
+    if(updateError)throw updateError;
+    tdRenderSavedDescriptions(ricerche[index]);
+    status.textContent="Filtro salvato eliminato";
+    status.classList.add("ok");
+    toast("Filtro salvato eliminato. Il testo nel campo è rimasto invariato.");
+  }catch(err){
+    status.textContent="Eliminazione non riuscita";
+    status.title=err?.message||String(err);
+    toast("Errore eliminazione filtro: "+(err?.message||String(err)));
+  }finally{
+    tdUpdateDeleteSavedDescriptionButton();
+  }
 }
 async function tdLoadScanFilters(){
   const status=document.getElementById("tdConfigStatus");
@@ -2210,7 +2250,8 @@ function initTelediagnostica(){
     tdLoadScanFilters();
   });
   document.getElementById("tdRunBtn")?.addEventListener("click",startTelediagnosticaScan);
-  document.getElementById("tdSavedDescriptions")?.addEventListener("change",tdSelectSavedDescription);
+  document.getElementById("tdFilterDescription")?.addEventListener("input",tdUpdateDeleteSavedDescriptionButton);
+  document.getElementById("tdDeleteSavedDescriptionBtn")?.addEventListener("click",tdDeleteSavedDescription);
   document.getElementById("tdSaveFiltersBtn")?.addEventListener("click",tdSaveScanFilters);
   document.getElementById("tdTrain")?.addEventListener("change",loadTelediagnostica);
   document.getElementById("tdSearch")?.addEventListener("keydown",e=>{if(e.key==="Enter")loadTelediagnostica()});
