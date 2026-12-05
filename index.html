@@ -1462,6 +1462,7 @@ function ricercaPdfPage(isCatalog=false){
 let dropboxCurrentPath = null;
 let dropboxPathHistory = [];
 let dropboxOperators = [];
+let dropboxOperatorsLoadedAt = 0;
 const DROPBOX_START_PATH = null; // Usa la radice del link condiviso configurato in smooth-action.
 
 function dropboxMessage(text, type="info"){
@@ -1659,12 +1660,17 @@ async function runDropboxPdfSearch(){
 }
 
 async function loadDropboxOperators(){
+  // Cache breve: evita di rileggere la stessa lista a ogni apertura della sezione.
+  // Dopo 30 secondi i dati vengono aggiornati automaticamente da Supabase.
+  const cacheAge=Date.now()-dropboxOperatorsLoadedAt;
+  if(dropboxOperatorsLoadedAt&&cacheAge<30*1000)return dropboxOperators;
   const cfg=getSupabaseConfig();
   if(!window.supabase||!cfg?.url||!cfg?.key)throw new Error("Configurazione Supabase non disponibile.");
   const client=window.supabase.createClient(cfg.url,cfg.key);
   const {data,error}=await client.from("operatori").select('id,Nominativo,Telefono,Attivo').eq('Attivo',true).order('Nominativo');
   if(error)throw new Error("Lettura tecnici non riuscita: "+error.message+". Verifica la policy SELECT RLS della tabella operatori.");
   dropboxOperators=(data||[]).filter(o=>String(o.Telefono||"").trim());
+  dropboxOperatorsLoadedAt=Date.now();
   return dropboxOperators;
 }
 function openWhatsAppDetailsForm(){
