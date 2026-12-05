@@ -3,14 +3,10 @@ name: Telediagnostica Scan
 # Nome leggibile della singola esecuzione: viene esposto da GitHub nella proprietà display_title.
 run-name: >-
   Telediagnostica -
-  ${{ github.event_name == 'schedule' && 'Tutti i treni (101–113)' || (inputs.train == 'ALL' && 'Tutti i treni (101–113)' || format('Solo treno {0}', inputs.train)) }}
+  ${{ inputs.train == 'ALL' && 'Tutti i treni (101–113)' || format('Solo treno {0}', inputs.train) }}
 
 on:
-  # Aggiornamento automatico ogni 6 ore
-  schedule:
-    - cron: "15 */6 * * *"
-
-  # Avvio manuale
+  # Avvio esclusivamente manuale
   workflow_dispatch:
     inputs:
       train:
@@ -52,30 +48,25 @@ jobs:
       max-parallel: 1
 
       matrix:
-        train: ${{ fromJSON((github.event_name == 'schedule' || inputs.train == 'ALL') && '["101","102","103","104","105","106","107","108","109","110","111","112","113"]' || format('["{0}"]', inputs.train)) }}
+        train: ${{ fromJSON(inputs.train == 'ALL' && '["101","102","103","104","105","106","107","108","109","110","111","112","113"]' || format('["{0}"]', inputs.train)) }}
 
     steps:
-      # 1. Scarica il repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # 2. Configura Node.js
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
 
-      # 3. Installa le dipendenze
       - name: Install dependencies
         working-directory: bot
         run: npm install
 
-      # 4. Installa Chromium per Playwright
       - name: Install Playwright Chromium
         working-directory: bot
         run: npx playwright install --with-deps chromium
 
-      # 5. Esegue la scansione
       - name: Scansione Telediagnostica
         working-directory: bot
         env:
@@ -98,7 +89,6 @@ jobs:
 
         run: npm run scan -- "$TELEDIA_TRAIN"
 
-      # 6. Carica i risultati come archivio
       - name: Upload risultati scansione
         if: always()
         uses: actions/upload-artifact@v4
