@@ -1089,7 +1089,7 @@ function dashboard(){let open=data.interventi.filter(x=>x.stato!=="Completato").
 function interventiPage(){let rows=data.interventi.map((x,i)=>`<tr><td><div class="main-cell">${x.id}</div><div class="sub-cell">${x.treno} · ${x.cassa}</div></td><td>${x.titolo}</td><td>${x.tecnico}</td><td>${fmt(x.data)}</td><td>${pill(x.stato)}</td><td><button class="btn" onclick="editIntervento(${i})">Apri</button></td></tr>`).join("");return head("Interventi","Registro delle lavorazioni e storico manutentivo",`<button class="btn primary" onclick="newIntervento()">＋ Nuovo intervento</button>`)+searchbar("Cerca ID, treno, cassa, attività o tecnico…")+`<section class="card">${table(["ID / Treno","Attività","Tecnico","Data","Stato",""],rows)}</section>`}
 function flottaPage(){let trains=[["102","Operativo","12 Ott 2026"],["108","In manutenzione","30 Ott 2026"],["096","Operativo","29 Ott 2026"],["114","Da verificare","28 Ott 2026"],["121","Operativo","25 Ott 2026"],["105","Operativo","24 Ott 2026"]];return head("Flotta","Vista dimostrativa dei treni e delle unità manutentive",`<button class="btn" onclick="toast('La gestione completa della flotta sarà aggiunta nella prossima fase.')">＋ Aggiungi treno</button>`)+searchbar("Cerca numero treno o stato…")+`<section class="card">${table(["Treno","Serie","Ultimo aggiornamento","Stato","Azioni"],trains.map(t=>`<tr><td><div class="main-cell">ETR1000 · ${t[0]}</div><div class="sub-cell">8 casse · configurazione demo</div></td><td>Frecciarossa</td><td>${t[2]}</td><td>${pill(t[1])}</td><td><button class="btn" onclick="toast('Scheda treno ${t[0]}: dati dimostrativi.')">Scheda</button></td></tr>`).join(""))}</section><p class="muted tiny" style="margin-top:12px">Le unità mostrate sono esempi e non rappresentano lo stato reale di alcun treno.</p>`}
 function openitemPage(){
-  return head("Open Item","Anomalie registrate nel database condiviso",`<button class="btn" onclick="loadOpenItems()">↻ Aggiorna</button><button class="btn primary" onclick="newOpenItem()">＋ Nuovo Open Item</button>`)+
+  return head("Open Item","Anomalie registrate nel database condiviso",`<button class="btn" onclick="loadOpenItems(true)">↻ Aggiorna</button><button class="btn primary" onclick="newOpenItem()">＋ Nuovo Open Item</button>`)+
   `<section class="card oi-filter-card" style="margin-bottom:16px"><div class="card-head"><h2>Filtra Open Item</h2><button class="btn small-action" onclick="clearOpenItemFilters()">Azzera filtri</button></div><div class="oi-multifilters">
     <details class="oi-multiselect" id="oiFilterTreno"><summary><span>Treno</span><b id="oiFilterTrenoLabel">Tutti</b></summary><div class="oi-multiselect-options" id="oiFilterTrenoOptions"><div class="muted tiny">Caricamento…</div></div></details>
     <details class="oi-multiselect" id="oiFilterCassa"><summary><span>Cassa</span><b id="oiFilterCassaLabel">Tutte</b></summary><div class="oi-multiselect-options" id="oiFilterCassaOptions"><div class="muted tiny">Caricamento…</div></div></details>
@@ -2285,12 +2285,16 @@ function newOpenItem(){
       const client=window.supabase.createClient(cfg.url,cfg.key);
       const {error}=await client.from("open_item").insert(payload);
       if(error)throw error;
-      toast("Open Item salvato su Supabase.");go("openitem");
+      toast("Open Item salvato su Supabase.");invalidateOpenItemsCache();go("openitem");
     }catch(err){toast("Salvataggio non riuscito: "+(err.message||String(err)));btn.disabled=false;btn.textContent="Salva Open Item";}
   });
 }
 
 let openItemsCache=[];
+let openItemsCacheLoadedAt=0;
+let openItemsLoadPromise=null;
+const OPEN_ITEMS_CACHE_TTL=30_000;
+function invalidateOpenItemsCache(){openItemsCacheLoadedAt=0;}
 const oiFilterConfig=[
   {key:"treno",root:"oiFilterTreno",options:"oiFilterTrenoOptions",label:"oiFilterTrenoLabel",empty:"Tutti"},
   {key:"cassa",root:"oiFilterCassa",options:"oiFilterCassaOptions",label:"oiFilterCassaLabel",empty:"Tutte"},
@@ -2360,19 +2364,37 @@ function renderOpenItemsFiltered(){
   const oiTableWrap=out.querySelector(".table-wrap");
   if(oiTableWrap){oiTableWrap.style.maxHeight="520px";oiTableWrap.style.overflowY="auto";oiTableWrap.style.overflowX="hidden";oiTableWrap.style.width="100%";oiTableWrap.style.borderRadius="10px";oiTableWrap.querySelectorAll("thead th").forEach(th=>{th.style.position="sticky";th.style.top="0";th.style.zIndex="2";th.style.background="#101b2d";});}
 }
-async function loadOpenItems(){
+async function loadOpenItems(force=false){
   const msg=document.getElementById("openItemMessage"),out=document.getElementById("openItemResults");
   if(!msg||!out)return;
+  const cacheIsFresh=openItemsCacheLoadedAt>0&&(Date.now()-openItemsCacheLoadedAt)<OPEN_ITEMS_CACHE_TTL;
+  if(!force&&cacheIsFresh){
+    renderOpenItemFilterOptions();
+    renderOpenItemsFiltered();
+    return;
+  }
+  if(openItemsLoadPromise){
+    try{await openItemsLoadPromise;renderOpenItemFilterOptions();renderOpenItemsFiltered();}
+    catch(err){/* L'errore viene mostrato dalla richiesta condivisa. */}
+    return;
+  }
   msg.textContent="Caricamento Open Item da Supabase…";out.innerHTML="";
-  try{
+  openItemsLoadPromise=(async()=>{
     if(!window.supabase)throw new Error("Libreria Supabase non caricata. Controlla la connessione Internet.");
     const cfg=getSupabaseConfig();const client=window.supabase.createClient(cfg.url,cfg.key);
     const {data:rows,error}=await client.from("open_item").select("*").order("data_creazione",{ascending:false}).limit(500);
     if(error)throw error;
     openItemsCache=rows||[];
+    openItemsCacheLoadedAt=Date.now();
+  })();
+  try{
+    await openItemsLoadPromise;
     renderOpenItemFilterOptions();
     renderOpenItemsFiltered();
-  }catch(err){msg.innerHTML=`<b>Impossibile caricare gli Open Item.</b><br>${escapeHtml(err.message||String(err))}<br><span class="tiny">Verifica che la tabella si chiami <b>open_item</b> e che Supabase consenta SELECT tramite le policy RLS.</span>`;}
+  }catch(err){
+    openItemsCacheLoadedAt=0;
+    msg.innerHTML=`<b>Impossibile caricare gli Open Item.</b><br>${escapeHtml(err.message||String(err))}<br><span class="tiny">Verifica che la tabella si chiami <b>open_item</b> e che Supabase consenta SELECT tramite le policy RLS.</span>`;
+  }finally{openItemsLoadPromise=null;}
 }
 function oiTodayLocal(){
   const d=new Date();
@@ -2443,13 +2465,13 @@ async function editOpenItem(x){
       if(text)workParts.push(`${date?`[${date}]`:"[Data non indicata]"}\n${text}`);
     });
     const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:workParts.join("\n\n")||null,cassa:f.cassa.trim()||null,impianto:f.impianto.trim()||null,avanzamento:f.avanzamento.trim()||null};
-    try{const cfg=getSupabaseConfig();const client=window.supabase.createClient(cfg.url,cfg.key);const {error}=await client.from("open_item").update(payload).eq("id",x.id);if(error)throw error;toast("Open Item modificato.");go("openitem");}
+    try{const cfg=getSupabaseConfig();const client=window.supabase.createClient(cfg.url,cfg.key);const {error}=await client.from("open_item").update(payload).eq("id",x.id);if(error)throw error;toast("Open Item modificato.");invalidateOpenItemsCache();go("openitem");}
     catch(err){toast("Modifica non riuscita: "+(err.message||String(err)));btn.disabled=false;btn.textContent="Salva modifiche";}
   });
 }
 async function deleteOpenItem(id){
   if(!confirm(`Vuoi eliminare definitivamente l'Open Item #${id}?`))return;
-  try{const cfg=getSupabaseConfig();const client=window.supabase.createClient(cfg.url,cfg.key);const {error}=await client.from("open_item").delete().eq("id",id);if(error)throw error;toast("Open Item eliminato.");loadOpenItems();}
+  try{const cfg=getSupabaseConfig();const client=window.supabase.createClient(cfg.url,cfg.key);const {error}=await client.from("open_item").delete().eq("id",id);if(error)throw error;toast("Open Item eliminato.");invalidateOpenItemsCache();loadOpenItems(true);}
   catch(err){toast("Eliminazione non riuscita: "+(err.message||String(err)));}
 }
 function sensoriPage(){
