@@ -2242,7 +2242,7 @@ async function tdSaveScanFilters(){
     }
     const previousDescriptions=Array.isArray(ricerche[index]?.descrizioni_salvate)?ricerche[index].descrizioni_salvate:[];
     const savedDescriptions=[...new Set([...previousDescriptions,...descriptions].map(value=>String(value??"").trim()).filter(Boolean))];
-    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:descriptions[0]||"",descrizioni,descrizioni_salvate:savedDescriptions,attiva:true};
+    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:descriptions[0]||"",descrizioni:descriptions,descrizioni_salvate:savedDescriptions,attiva:true};
     const {error:updateError}=await client.from("telediagnostica_config")
       .update({ricerche,updated_at:new Date().toISOString()}).eq("id",1);
     if(updateError)throw updateError;
@@ -2355,7 +2355,7 @@ async function startTelediagnosticaScan(){
     const scanSnapshot={
       nome_evento:eventName,
       descrizione:descriptions[0]||"",
-      descrizioni,
+      descrizioni:descriptions,
       treno:train,
       richiesta_il:new Date().toISOString()
     };
