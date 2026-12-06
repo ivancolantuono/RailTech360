@@ -182,6 +182,19 @@ const browser = await chromium.launch({
   headless: String(process.env.HEADLESS).toLowerCase() === 'true'
 });
 
+// GitHub Actions invia SIGINT/SIGTERM quando l'utente annulla il workflow.
+// Chiude Chromium subito, evitando che il browser resti aperto sul runner.
+let shutdownSignalReceived = false;
+const closeBrowserOnCancellation = async signal => {
+  if (shutdownSignalReceived) return;
+  shutdownSignalReceived = true;
+  console.warn(`Interruzione richiesta (${signal}): chiusura immediata del browser.`);
+  await browser.close().catch(() => {});
+  process.exit(signal === 'SIGINT' ? 130 : 143);
+};
+process.once('SIGINT', () => { void closeBrowserOnCancellation('SIGINT'); });
+process.once('SIGTERM', () => { void closeBrowserOnCancellation('SIGTERM'); });
+
 const context = await browser.newContext({
   ignoreHTTPSErrors: true
 });
