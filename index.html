@@ -2390,8 +2390,7 @@ async function loadTelediagnostica(){
     // Periodo e sottosistema provengono dai criteri salvati.
     // Non filtrare per status: il bot salva i nuovi eventi come "Da validare".
     const subsystem=String(primary.sottosistema??"Trazione").trim()||"Trazione";
-    const daysValue=Number(primary.giorni??10);
-    const days=[3,5,10].includes(daysValue)?daysValue:10;
+    const days=5;
     const cutoff=new Date(Date.now()-days*24*60*60*1000).toISOString();
     let query=client.from("telediagnostica_eventi").select("*")
       .gte("last_scan_at",cutoff)
@@ -2775,8 +2774,7 @@ async function startTelediagnosticaScan(){
     if(pendingDescription)tdAddSelectedDescription(pendingDescription);
     const descriptions=tdGetSelectedDescriptions();
     const subsystem=String(document.getElementById("tdFilterSubsystem")?.value??"Trazione").trim()||"Trazione";
-    const days=Number(document.getElementById("tdFilterDays")?.value??10);
-    if(![3,5,10].includes(days))throw new Error("Seleziona un periodo valido: 3, 5 o 10 giorni.");
+    const days=5;
     if(!eventName&&!descriptions.length)throw new Error("Inserisci almeno un criterio di ricerca prima di avviare la scansione.");
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
     if(sessionError)throw sessionError;
@@ -2787,7 +2785,7 @@ async function startTelediagnosticaScan(){
     const savedSearch=tdGetPrimarySearch(filterConfig?.ricerche);
     const savedName=String(savedSearch?.nome_evento??"").trim();
     const savedSubsystem=String(savedSearch?.sottosistema??"Trazione").trim()||"Trazione";
-    const savedDays=Number(savedSearch?.giorni??10);
+    const savedDays=5;
     const savedDescriptions=Array.isArray(savedSearch?.descrizioni)
       ?savedSearch.descrizioni.map(value=>String(value??"").trim()).filter(Boolean)
       :(String(savedSearch?.descrizione??"").trim()?[String(savedSearch.descrizione).trim()]:[]);
