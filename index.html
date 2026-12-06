@@ -1321,6 +1321,28 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
   .td-detail-grid,.td-raw-grid{grid-template-columns:minmax(0,1fr)!important}
 }
 
+/* FIX iOS: barra di navigazione ancorata al viewport, indipendente dallo scroll */
+@media (max-width:700px){
+  body>#mobileBottomNav.mobile-bottom-nav{
+    display:grid!important;
+    position:fixed!important;
+    top:auto!important;
+    right:0!important;
+    bottom:0!important;
+    left:0!important;
+    width:100%!important;
+    max-width:none!important;
+    margin:0!important;
+    transform:none!important;
+    z-index:9998!important;
+    padding:7px 8px calc(7px + env(safe-area-inset-bottom, 0px))!important;
+    box-sizing:border-box!important;
+    -webkit-backdrop-filter:blur(18px);
+    backdrop-filter:blur(18px);
+  }
+  body{padding-bottom:calc(76px + env(safe-area-inset-bottom, 0px))!important;}
+}
+
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
