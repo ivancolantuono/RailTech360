@@ -2286,14 +2286,6 @@ function telediagnosticaPage(){
             <label for="tdFilterSubsystem">Sottosistema</label>
             <input id="tdFilterSubsystem" type="text" value="Trazione" placeholder="Es. Trazione, Freno, HVAC">
           </div>
-          <div class="field">
-            <label for="tdFilterDays">Periodo di ricerca</label>
-            <select id="tdFilterDays">
-              <option value="3">Ultimi 3 giorni</option>
-              <option value="5">Ultimi 5 giorni</option>
-              <option value="10" selected>Ultimi 10 giorni</option>
-            </select>
-          </div>
         </div>
         <div class="muted tiny" style="margin-top:9px">In Descrizione contiene puoi selezionare più filtri salvati oppure digitare una descrizione e premere Invio. La ricerca trova gli eventi che corrispondono ad almeno una descrizione (OR). Il Nome evento è facoltativo; se compilato, viene applicato insieme alle descrizioni.</div>
         <div class="form-actions" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
@@ -2623,7 +2615,6 @@ async function tdLoadScanFilters(){
   const nameInput=document.getElementById("tdFilterEventName");
   const descriptionInput=document.getElementById("tdFilterDescription");
   const subsystemInput=document.getElementById("tdFilterSubsystem");
-  const daysInput=document.getElementById("tdFilterDays");
   if(!status||!nameInput||!descriptionInput)return;
   status.textContent="Caricamento filtri…";
   status.classList.remove("ok");
@@ -2643,8 +2634,7 @@ async function tdLoadScanFilters(){
     nameInput.value="";
     descriptionInput.value="";
     if(subsystemInput)subsystemInput.value=String(primary?.sottosistema??"Trazione").trim()||"Trazione";
-    if(daysInput)daysInput.value=String([3,5,10].includes(Number(primary?.giorni??10))?Number(primary?.giorni??10):10);
-    window.tdSelectedDescriptions=[];
+      window.tdSelectedDescriptions=[];
     tdRenderSavedDescriptions(primary);
     status.textContent="Filtri caricati da Supabase";
     status.classList.add("ok");
@@ -2658,16 +2648,11 @@ async function tdSaveScanFilters(){
   const nameInput=document.getElementById("tdFilterEventName");
   const descriptionInput=document.getElementById("tdFilterDescription");
   const subsystemInput=document.getElementById("tdFilterSubsystem");
-  const daysInput=document.getElementById("tdFilterDays");
   const button=document.getElementById("tdSaveFiltersBtn");
   if(!status||!nameInput||!descriptionInput||!button)return;
   const eventName=nameInput.value.trim();
   const subsystem=String(subsystemInput?.value??"Trazione").trim()||"Trazione";
-  const days=Number(daysInput?.value??10);
-  if(![3,5,10].includes(days)){
-    toast("Seleziona un periodo valido: 3, 5 o 10 giorni.");
-    return;
-  }
+  const days=5;
   const pendingDescription=descriptionInput.value.trim();
   if(pendingDescription)tdAddSelectedDescription(pendingDescription);
   const descriptions=tdGetSelectedDescriptions();
@@ -2697,7 +2682,7 @@ async function tdSaveScanFilters(){
     }
     const previousDescriptions=Array.isArray(ricerche[index]?.descrizioni_salvate)?ricerche[index].descrizioni_salvate:[];
     const savedDescriptions=[...new Set([...previousDescriptions,...descriptions].map(value=>String(value??"").trim()).filter(Boolean))];
-    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:descriptions[0]||"",descrizioni:descriptions,descrizioni_salvate:savedDescriptions,sottosistema:subsystem,giorni:days,attiva:true};
+    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:descriptions[0]||"",descrizioni:descriptions,descrizioni_salvate:savedDescriptions,sottosistema:subsystem,giorni:5,attiva:true};
     const {error:updateError}=await client.from("telediagnostica_config")
       .update({ricerche,updated_at:new Date().toISOString()}).eq("id",1);
     if(updateError)throw updateError;
@@ -2847,9 +2832,7 @@ function tdClearSearchFilters(){
   if(nameInput)nameInput.value="";
   if(descriptionInput)descriptionInput.value="";
   const subsystemInput=document.getElementById("tdFilterSubsystem");
-  const daysInput=document.getElementById("tdFilterDays");
   if(subsystemInput)subsystemInput.value="Trazione";
-  if(daysInput)daysInput.value="10";
   window.tdSelectedDescriptions=[];
   tdRenderSelectedDescriptions();
   const suggestions=document.getElementById("tdSavedDescriptions");
