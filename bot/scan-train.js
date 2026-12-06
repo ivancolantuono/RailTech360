@@ -82,7 +82,12 @@ const configuredDescriptions = Array.isArray(primarySearch.descrizioni)
       : []);
 
 const cfg = {
-  subsystem: process.env.FILTER_SUBSYSTEM || 'Trazione',
+  // Sottosistema e periodo vengono letti dalla configurazione salvata
+  // dalla pagina RailTech360. Le variabili ambiente restano solo fallback
+  // per configurazioni precedenti che non contengono ancora questi campi.
+  subsystem: String(
+    primarySearch.sottosistema ?? process.env.FILTER_SUBSYSTEM ?? 'Trazione'
+  ).trim(),
   eventName: String(primarySearch.nome_evento ?? '').trim(),
   descriptions: [...new Set(configuredDescriptions
     .map(value => String(value ?? '').trim())
@@ -91,15 +96,19 @@ const cfg = {
   description: configuredDescriptions.length === 1
     ? String(configuredDescriptions[0] ?? '').trim()
     : '',
-  days: Number(process.env.FILTER_DAYS || 10)
+  days: Number(primarySearch.giorni ?? process.env.FILTER_DAYS ?? 10)
 };
+
+if (!cfg.subsystem) {
+  throw new Error('Sottosistema non configurato su Supabase.');
+}
 
 if (!cfg.eventName && !cfg.descriptions.length) {
   throw new Error('Nessun criterio di ricerca configurato su Supabase.');
 }
 
-if (!Number.isFinite(cfg.days) || cfg.days <= 0) {
-  throw new Error('FILTER_DAYS non valido.');
+if (![3,  5, 10].includes(cfg.days)) {
+  throw new Error('Periodo non valido su Supabase: sono ammessi 3, 5 oppure 10 giorni.');
 }
 
 console.log('FILTRI CARICATI DA SUPABASE:');
@@ -108,10 +117,6 @@ console.log('Descrizioni (OR):', cfg.descriptions.length ? cfg.descriptions : '(
 console.log('Sottosistema:', cfg.subsystem);
 console.log('Giorni:', cfg.days);
 
-
-if (!Number.isFinite(cfg.days) || cfg.days <= 0) {
-  throw new Error('FILTER_DAYS non valido.');
-}
 
 const now = new Date();
 const cutoff = new Date(
@@ -970,21 +975,27 @@ try {
 
   await clickTab('Eventi');
 
-  // NOME EVENTO
-  await openCriterion('Nome evento');
+  // NOME EVENTO: criterio facoltativo.
+  // Se vuoto, non apriamo il pannello e non applichiamo il filtro.
+  let nameActual = '';
+  if (cfg.eventName) {
+    await openCriterion('Nome evento');
 
-  console.log('Inserisco Nome parziale:', cfg.eventName);
+    console.log('Inserisco Nome parziale:', cfg.eventName);
 
-  const nameActual = await setPartialField(
-    'Nome parziale',
-    cfg.eventName
-  );
+    nameActual = await setPartialField(
+      'Nome parziale',
+      cfg.eventName
+    );
 
-  if (nameActual !== cfg.eventName) {
-    throw new Error('Nome parziale non verificato.');
+    if (nameActual !== cfg.eventName) {
+      throw new Error('Nome parziale non verificato.');
+    }
+
+    await closeCriterion('Nome evento');
+  } else {
+    console.log('Nome evento non impostato: criterio facoltativo saltato.');
   }
-
-  await closeCriterion('Nome evento');
 
   // DESCRIZIONE EVENTO: una ricerca separata per ogni filtro selezionato.
   // Il portale può richiudere il pannello dopo ogni ricerca: lo riapro
