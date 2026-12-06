@@ -1059,35 +1059,9 @@ main,.content,.card,.grid,.columns,.table-wrap{min-width:0;max-width:100%}
   }
 }
 
-/* FIX TELEDIAGNOSTICA MOBILE: campi dettaglio sempre larghi e leggibili */
 @media(max-width:700px){
-  .td-table tbody tr.td-event-row{
-    grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;
-    column-gap:10px!important;
-  }
-  .td-table tbody tr.td-event-row td:nth-child(n+4){
-    grid-column:1 / -1!important;
-    width:100%!important;
-    min-width:0!important;
-    max-width:100%!important;
-    display:block!important;
-    box-sizing:border-box!important;
-    padding:10px 12px!important;
-  }
-  .td-table tbody tr.td-event-row td:nth-child(n+4)::before{
-    width:auto!important;
-    max-width:none!important;
-    white-space:nowrap!important;
-    overflow-wrap:normal!important;
-    word-break:normal!important;
-    line-height:1.3!important;
-  }
-  .td-table tbody tr.td-event-row td:nth-child(n+4){
-    overflow-wrap:anywhere!important;
-    word-break:normal!important;
-  }
+  #tdFilterSubsystem,#tdFilterDays{width:100%;min-width:0;}
 }
-
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -2049,6 +2023,18 @@ function telediagnosticaPage(){
             </div>
             <div id="tdSavedDescriptions" class="td-saved-suggestions" role="listbox" hidden></div>
           </div>
+          <div class="field">
+            <label for="tdFilterSubsystem">Sottosistema</label>
+            <input id="tdFilterSubsystem" type="text" value="Trazione" placeholder="Es. Trazione, Freno, HVAC">
+          </div>
+          <div class="field">
+            <label for="tdFilterDays">Periodo di ricerca</label>
+            <select id="tdFilterDays">
+              <option value="3">Ultimi 3 giorni</option>
+              <option value="5">Ultimi 5 giorni</option>
+              <option value="10" selected>Ultimi 10 giorni</option>
+            </select>
+          </div>
         </div>
         <div class="muted tiny" style="margin-top:9px">In Descrizione contiene puoi selezionare più filtri salvati oppure digitare una descrizione e premere Invio. La ricerca trova gli eventi che corrispondono ad almeno una descrizione (OR). Il Nome evento è facoltativo; se compilato, viene applicato insieme alle descrizioni.</div>
         <div class="form-actions" style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap">
@@ -2150,9 +2136,12 @@ async function loadTelediagnostica(){
       !descriptionPatterns.length||descriptionPatterns.some(pattern=>matchesPattern(value,pattern));
     if(!eventPattern&&!descriptionPatterns.length)throw new Error("Nessun criterio di ricerca configurato.");
 
-    // Mostra solo record aggiornati da una scansione negli ultimi 10 giorni.
+    // Periodo e sottosistema provengono dai criteri salvati.
     // Non filtrare per status: il bot salva i nuovi eventi come "Da validare".
-    const cutoff=new Date(Date.now()-10*24*60*60*1000).toISOString();
+    const subsystem=String(primary.sottosistema??"Trazione").trim()||"Trazione";
+    const daysValue=Number(primary.giorni??10);
+    const days=[3,5,10].includes(daysValue)?daysValue:10;
+    const cutoff=new Date(Date.now()-days*24*60*60*1000).toISOString();
     let query=client.from("telediagnostica_eventi").select("*")
       .gte("last_scan_at",cutoff)
       .order("last_scan_at",{ascending:false}).limit(1000);
@@ -2165,7 +2154,7 @@ async function loadTelediagnostica(){
     let rows=(data||[]).filter(x=>
       matchesPattern(x.event_name,eventPattern)&&
       matchesAnyDescription(x.description)&&
-      normalize(x.subsystem)===normalize("Trazione")
+      normalize(x.subsystem)===normalize(subsystem)
     );
     if(search){
       const needle=normalize(search);
@@ -2178,9 +2167,9 @@ async function loadTelediagnostica(){
     const trainsEl=document.getElementById("tdTrains"); if(trainsEl)trainsEl.textContent=new Set(rows.map(x=>x.train_number).filter(Boolean)).size;
     if(!rows.length){
       msg.textContent="Nessun risultato recente corrisponde ai criteri salvati su Supabase.";
-      out.innerHTML='<div class="card empty">Nessun evento trovato per i criteri attuali negli ultimi 10 giorni. I risultati precedenti non corrispondenti restano nello storico, ma non vengono mostrati qui.</div>';return;
+      out.innerHTML=`<div class="card empty">Nessun evento trovato per i criteri attuali: sottosistema ${escapeHtml(subsystem)}, ultimi ${days} giorni. I risultati precedenti non corrispondenti restano nello storico, ma non vengono mostrati qui.</div>`;return;
     }
-    msg.textContent=`${rows.length} risultati della scansione corrente${rows.length===1000?" (limite di 1.000 risultati)":""} · Nome: ${eventPattern||"—"} · Descrizioni: ${descriptionPatterns.join(" OR ")||"—"}.`;
+    msg.textContent=`${rows.length} risultati della scansione corrente${rows.length===1000?" (limite di 1.000 risultati)":""} · Sottosistema: ${subsystem} · Periodo: ultimi ${days} giorni · Nome: ${eventPattern||"—"} · Descrizioni: ${descriptionPatterns.join(" OR ")||"—"}.`;
     const esc=escapeHtml;
     const cell=(label,value)=>{const cls=["Prima rilevazione","Ultima rilevazione","Ultima scansione"].includes(label)?" td-time-highlight":label==="Durata"?" td-duration-highlight":"";return `<div class="td-detail-item${cls}"><span>${esc(label)}</span><b>${esc(tdDisplayValue(value))}</b></div>`;};
     out.innerHTML=`<div class="td-table-wrap"><table class="td-table">
@@ -2374,6 +2363,8 @@ async function tdLoadScanFilters(){
   const status=document.getElementById("tdConfigStatus");
   const nameInput=document.getElementById("tdFilterEventName");
   const descriptionInput=document.getElementById("tdFilterDescription");
+  const subsystemInput=document.getElementById("tdFilterSubsystem");
+  const daysInput=document.getElementById("tdFilterDays");
   if(!status||!nameInput||!descriptionInput)return;
   status.textContent="Caricamento filtri…";
   status.classList.remove("ok");
@@ -2392,6 +2383,8 @@ async function tdLoadScanFilters(){
     // i criteri salvati quando si aggiorna o si riapre la pagina.
     nameInput.value="";
     descriptionInput.value="";
+    if(subsystemInput)subsystemInput.value=String(primary?.sottosistema??"Trazione").trim()||"Trazione";
+    if(daysInput)daysInput.value=String([3,5,10].includes(Number(primary?.giorni??10))?Number(primary?.giorni??10):10);
     window.tdSelectedDescriptions=[];
     tdRenderSavedDescriptions(primary);
     status.textContent="Filtri caricati da Supabase";
@@ -2405,9 +2398,17 @@ async function tdSaveScanFilters(){
   const status=document.getElementById("tdConfigStatus");
   const nameInput=document.getElementById("tdFilterEventName");
   const descriptionInput=document.getElementById("tdFilterDescription");
+  const subsystemInput=document.getElementById("tdFilterSubsystem");
+  const daysInput=document.getElementById("tdFilterDays");
   const button=document.getElementById("tdSaveFiltersBtn");
   if(!status||!nameInput||!descriptionInput||!button)return;
   const eventName=nameInput.value.trim();
+  const subsystem=String(subsystemInput?.value??"Trazione").trim()||"Trazione";
+  const days=Number(daysInput?.value??10);
+  if(![3,5,10].includes(days)){
+    toast("Seleziona un periodo valido: 3, 5 o 10 giorni.");
+    return;
+  }
   const pendingDescription=descriptionInput.value.trim();
   if(pendingDescription)tdAddSelectedDescription(pendingDescription);
   const descriptions=tdGetSelectedDescriptions();
@@ -2437,7 +2438,7 @@ async function tdSaveScanFilters(){
     }
     const previousDescriptions=Array.isArray(ricerche[index]?.descrizioni_salvate)?ricerche[index].descrizioni_salvate:[];
     const savedDescriptions=[...new Set([...previousDescriptions,...descriptions].map(value=>String(value??"").trim()).filter(Boolean))];
-    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:descriptions[0]||"",descrizioni:descriptions,descrizioni_salvate:savedDescriptions,attiva:true};
+    ricerche[index]={...ricerche[index],nome_evento:eventName,descrizione:descriptions[0]||"",descrizioni:descriptions,descrizioni_salvate:savedDescriptions,sottosistema:subsystem,giorni:days,attiva:true};
     const {error:updateError}=await client.from("telediagnostica_config")
       .update({ricerche,updated_at:new Date().toISOString()}).eq("id",1);
     if(updateError)throw updateError;
@@ -2529,6 +2530,9 @@ async function startTelediagnosticaScan(){
     const pendingDescription=document.getElementById("tdFilterDescription")?.value.trim()||"";
     if(pendingDescription)tdAddSelectedDescription(pendingDescription);
     const descriptions=tdGetSelectedDescriptions();
+    const subsystem=String(document.getElementById("tdFilterSubsystem")?.value??"Trazione").trim()||"Trazione";
+    const days=Number(document.getElementById("tdFilterDays")?.value??10);
+    if(![3,5,10].includes(days))throw new Error("Seleziona un periodo valido: 3, 5 o 10 giorni.");
     if(!eventName&&!descriptions.length)throw new Error("Inserisci almeno un criterio di ricerca prima di avviare la scansione.");
     const {data:sessionData,error:sessionError}=await client.auth.getSession();
     if(sessionError)throw sessionError;
@@ -2538,10 +2542,12 @@ async function startTelediagnosticaScan(){
     if(filterError)throw filterError;
     const savedSearch=tdGetPrimarySearch(filterConfig?.ricerche);
     const savedName=String(savedSearch?.nome_evento??"").trim();
+    const savedSubsystem=String(savedSearch?.sottosistema??"Trazione").trim()||"Trazione";
+    const savedDays=Number(savedSearch?.giorni??10);
     const savedDescriptions=Array.isArray(savedSearch?.descrizioni)
       ?savedSearch.descrizioni.map(value=>String(value??"").trim()).filter(Boolean)
       :(String(savedSearch?.descrizione??"").trim()?[String(savedSearch.descrizione).trim()]:[]);
-    if(savedName!==eventName||JSON.stringify(savedDescriptions)!==JSON.stringify(descriptions)){
+    if(savedName!==eventName||JSON.stringify(savedDescriptions)!==JSON.stringify(descriptions)||savedSubsystem!==subsystem||savedDays!==days){
       throw new Error("I criteri visualizzati non sono ancora salvati. Premi prima «Salva criteri».");
     }
     const {data,error}=await client.functions.invoke("telediagnostica-dispatch",{body:{train}});
@@ -2551,6 +2557,8 @@ async function startTelediagnosticaScan(){
       nome_evento:eventName,
       descrizione:descriptions[0]||"",
       descrizioni:descriptions,
+      sottosistema:subsystem,
+      giorni:days,
       treno:train,
       richiesta_il:new Date().toISOString()
     };
@@ -2579,6 +2587,10 @@ function tdClearSearchFilters(){
   const descriptionInput=document.getElementById("tdFilterDescription");
   if(nameInput)nameInput.value="";
   if(descriptionInput)descriptionInput.value="";
+  const subsystemInput=document.getElementById("tdFilterSubsystem");
+  const daysInput=document.getElementById("tdFilterDays");
+  if(subsystemInput)subsystemInput.value="Trazione";
+  if(daysInput)daysInput.value="10";
   window.tdSelectedDescriptions=[];
   tdRenderSelectedDescriptions();
   const suggestions=document.getElementById("tdSavedDescriptions");
