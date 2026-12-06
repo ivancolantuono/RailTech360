@@ -2300,6 +2300,7 @@ function telediagnosticaPage(){
           ${Array.from({length:13},(_,i)=>`<option value="${i+101}">ETR1000 · ${i+101}</option>`).join("")}
         </select>
         <button class="btn primary" id="tdRunBtn" type="button">▶ Avvia scansione</button>
+        <button class="btn" id="tdCancelRunBtn" type="button" hidden style="background:#fff1f2;border-color:#e5a1aa;color:#a51e31;font-weight:800">■ Annulla scansione</button>
         <span id="tdRunMessage" class="muted tiny" role="status" style="font-weight:700">Stato scansione: verifica…</span>
       </div>
       <div id="tdMessage" class="td-message" role="status">Caricamento eventi Telediagnostica…</div>
@@ -2712,6 +2713,8 @@ async function loadTelediagnosticaScanStatus(){
     if(!data?.success)throw new Error(data?.error||"Stato non disponibile.");
     const runs=data.runs||[];
     if(!runs.length){
+      const cancelButton=document.getElementById("tdCancelRunBtn");
+      if(cancelButton)cancelButton.hidden=true;
       statusEl.textContent="Stato scansione: nessuna esecuzione";
       statusEl.style.color="var(--muted)";
       return;
@@ -2728,6 +2731,13 @@ async function loadTelediagnosticaScanStatus(){
     }catch(_){}
     const label=tdScanStatusLabel(latest.status,latest.conclusion);
     const active=latest.status==="queued"||latest.status==="in_progress";
+    const cancelButton=document.getElementById("tdCancelRunBtn");
+    if(cancelButton){
+      cancelButton.hidden=!active;
+      cancelButton.disabled=false;
+      cancelButton.dataset.runId=active?String(latest.id):"";
+      cancelButton.textContent="■ Annulla scansione";
+    }
     const scanDate=latest.run_started_at||latest.created_at||latest.updated_at;
     const targetLabel=tdScanTargetLabel(latest);
     let summary=`Stato scansione: ${label} · ${targetLabel}`;
@@ -2824,6 +2834,35 @@ async function startTelediagnosticaScan(){
     button.textContent="▶ Avvia scansione";
   }
 }
+async function cancelTelediagnosticaScan(){
+  const button=document.getElementById("tdCancelRunBtn");
+  const message=document.getElementById("tdRunMessage");
+  const runId=String(button?.dataset.runId||"").trim();
+  if(!button||!message||!runId)return;
+  if(!window.confirm("Interrompere immediatamente la scansione in corso? I treni già completati mantengono i risultati salvati."))return;
+  button.disabled=true;
+  button.textContent="Interruzione…";
+  message.textContent="Invio richiesta di interruzione immediata…";
+  message.style.color="#9a6700";
+  try{
+    const client=getAuthClient();
+    const {data:sessionData,error:sessionError}=await client.auth.getSession();
+    if(sessionError)throw sessionError;
+    if(!sessionData?.session)throw new Error("Sessione scaduta. Effettua nuovamente l'accesso.");
+    const {data,error}=await client.functions.invoke("telediagnostica-dispatch",{body:{action:"cancel",run_id:runId}});
+    if(error)throw error;
+    if(!data?.success)throw new Error(data?.error||"GitHub non ha accettato l'annullamento.");
+    message.textContent="Stato scansione: annullamento richiesto · attendo conferma GitHub";
+    toast("Richiesta di annullamento inviata.");
+    setTimeout(loadTelediagnosticaScanStatus,1500);
+  }catch(err){
+    message.textContent="Annullamento non riuscito: "+(err?.context?.error||err?.message||String(err));
+    message.style.color="var(--red)";
+    button.disabled=false;
+    button.textContent="■ Annulla scansione";
+  }
+}
+
 function tdClearSearchFilters(){
   const nameInput=document.getElementById("tdFilterEventName");
   const descriptionInput=document.getElementById("tdFilterDescription");
@@ -2850,6 +2889,7 @@ function initTelediagnostica(){
     tdLoadScanFilters();
   });
   document.getElementById("tdRunBtn")?.addEventListener("click",startTelediagnosticaScan);
+  document.getElementById("tdCancelRunBtn")?.addEventListener("click",cancelTelediagnosticaScan);
   const tdDescriptionInput=document.getElementById("tdFilterDescription");
   tdDescriptionInput?.addEventListener("focus",tdRenderDescriptionSuggestions);
   tdDescriptionInput?.addEventListener("input",tdRenderDescriptionSuggestions);
