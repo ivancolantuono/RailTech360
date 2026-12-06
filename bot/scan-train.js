@@ -96,7 +96,7 @@ const cfg = {
   description: configuredDescriptions.length === 1
     ? String(configuredDescriptions[0] ?? '').trim()
     : '',
-  days: Number(primarySearch.giorni ?? process.env.FILTER_DAYS ?? 10)
+  days: 5
 };
 
 if (!cfg.subsystem) {
@@ -107,9 +107,7 @@ if (!cfg.eventName && !cfg.descriptions.length) {
   throw new Error('Nessun criterio di ricerca configurato su Supabase.');
 }
 
-if (![3,  5, 10].includes(cfg.days)) {
-  throw new Error('Periodo non valido su Supabase: sono ammessi 3, 5 oppure 10 giorni.');
-}
+cfg.days = 5;
 
 console.log('FILTRI CARICATI DA SUPABASE:');
 console.log('Nome evento:', cfg.eventName);
