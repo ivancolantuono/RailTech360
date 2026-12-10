@@ -3185,12 +3185,12 @@ function renderOpenItemsFiltered(){
   }));
   msg.textContent=`Visualizzati ${list.length} Open Item su ${openItemsCache.length}.`;
   if(!list.length){out.innerHTML='<div class="empty">Nessun Open Item corrisponde ai filtri selezionati.</div>';return;}
-  out.innerHTML=table(["Treno","Descrizione","Cassa / Impianto","Lavorazioni","Avanzamento","Stato","Creato il","Azioni"],list.map(x=>`<tr>
+  out.innerHTML=table(["Treno","Descrizione","Cassa / Impianto","Lavorazioni","Stato","Creato il","Azioni"],list.map(x=>`<tr>
     <td><div class="main-cell">${escapeHtml(x.treno||"—")}</div></td>
     <td style="white-space:normal;min-width:200px;max-width:360px">${escapeHtml(x.descrizione||"—")}</td>
     <td><div>${escapeHtml(x.cassa||"—")}</div><div class="sub-cell">${escapeHtml(x.impianto||"—")}</div></td>
     <td style="white-space:normal;min-width:190px">${oiRenderWorkHistory(x.lavorazioni,x.data_creazione)}</td>
-    <td>${escapeHtml(x.avanzamento||"—")}</td><td>${pill(x.stato||"APERTO")}</td><td>${escapeHtml(x.data_creazione?new Date(x.data_creazione).toLocaleString("it-IT"):"—")}</td><td><div class="actions"><button class="btn small-action" onclick='editOpenItem(${JSON.stringify(x).replace(/'/g,"&#39;")})'>Modifica</button><button class="btn small-action" onclick="deleteOpenItem(${Number(x.id)})">Elimina</button></div></td></tr>`).join(""));
+    <td>${pill(x.stato||"APERTO")}</td><td>${escapeHtml(x.data_creazione?new Date(x.data_creazione).toLocaleString("it-IT"):"—")}</td><td><div class="actions"><button class="btn small-action" onclick='editOpenItem(${JSON.stringify(x).replace(/'/g,"&#39;")})'>Modifica</button><button class="btn small-action" onclick="deleteOpenItem(${Number(x.id)})">Elimina</button></div></td></tr>`).join(""));
   const oiTableWrap=out.querySelector(".table-wrap");
   if(oiTableWrap){oiTableWrap.style.maxHeight="520px";oiTableWrap.style.overflowY="auto";oiTableWrap.style.overflowX="hidden";oiTableWrap.style.width="100%";oiTableWrap.style.borderRadius="10px";oiTableWrap.querySelectorAll("thead th").forEach(th=>{th.style.position="sticky";th.style.top="0";th.style.zIndex="2";th.style.background="#101b2d";});}
 }
