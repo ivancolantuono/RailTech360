@@ -3243,7 +3243,19 @@ function oiWorkRow(date="",text=""){
   row.innerHTML=`<div class="field"><label>Data lavorazione</label><input type="date" class="oi-work-date" value="${escapeHtml(date)}"></div><div class="field"><label>Descrizione intervento</label><textarea class="oi-work-text" placeholder="Descrivi la lavorazione effettuata…" style="min-height:76px">${escapeHtml(text)}</textarea></div><button type="button" class="btn oi-work-remove" title="Rimuovi lavorazione" aria-label="Rimuovi lavorazione" style="margin-top:22px;padding:8px 11px">−</button>`;
   return row;
 }
+function updateEditOiCassaSelection(){
+  const selected=[...document.querySelectorAll("#editOiCassaOptions input[type=checkbox]:checked")].map(el=>el.value);
+  const hidden=document.getElementById("editOiCassaValue");
+  if(hidden)hidden.value=selected.join(", ");
+  const label=document.getElementById("editOiCassaLabel");
+  if(label)label.textContent=selected.length?selected.join(", "):"Nessuna selezionata";
+}
 async function editOpenItem(x){
+  const oiTreni=Array.from({length:150},(_,i)=>`ETR1000-${String(i+1).padStart(2,"0")}`);
+  const oiCasse=["DM1","TT2","M3","T4","T5","M6","TT7","DM8"];
+  const oiImpianti=["Trazione","Freno","Antincendio","Carrello","Tcms","Porte Esterne","Pis","Toilette","Accoppiatore","Alta Tensione","Bar-Bistrot","Climatizzazione","Pantografo","Porte Interne"];
+  const editOiSelectedCasse=new Set(String(x.cassa||"").split(/[,;|]/).map(v=>v.trim()).filter(Boolean));
+  const editOiExtraCasse=[...editOiSelectedCasse].filter(v=>!oiCasse.includes(v));
   // Mantiene il testo storico esistente e riconosce le nuove registrazioni [AAAA-MM-GG].
   const raw=String(x.lavorazioni||"");
   const marker=/\[(\d{4}-\d{2}-\d{2})\]\s*/g;
@@ -3257,9 +3269,9 @@ async function editOpenItem(x){
   legacy="";
   content.innerHTML=head("Modifica Open Item","Modifica l'anomalia selezionata")+
   `<section class="card"><form id="oiEditForm"><div class="form-grid">
-  <div class="field"><label>Treno *</label><input name="treno" required value="${escapeHtml(x.treno||"")}"></div>
-  <div class="field"><label>Cassa</label><input name="cassa" value="${escapeHtml(x.cassa||"")}"></div>
-  <div class="field"><label>Impianto / apparato</label><input name="impianto" value="${escapeHtml(x.impianto||"")}"></div>
+  <div class="field"><label>Treno *</label><select name="treno" required><option value="">Seleziona treno…</option>${oiTreni.map(v=>`<option value="${v}" ${v===String(x.treno||"").trim()?"selected":""}>${v}</option>`).join("")}${x.treno&&!oiTreni.includes(String(x.treno).trim())?`<option selected value="${escapeHtml(x.treno)}">${escapeHtml(x.treno)}</option>`:""}</select></div>
+  <div class="field"><label>Casse / apparati</label><details class="oi-multiselect" id="editOiCassaPicker"><summary><span>Seleziona una o più casse…</span><b id="editOiCassaLabel">Nessuna selezionata</b></summary><div class="oi-multiselect-options" id="editOiCassaOptions">${[...oiCasse,...editOiExtraCasse].map(v=>`<label class="oi-filter-option"><input type="checkbox" value="${escapeHtml(v)}" ${editOiSelectedCasse.has(v)?"checked":""} onchange="updateEditOiCassaSelection()"><span>${escapeHtml(v)}</span></label>`).join("")}</div></details><input type="hidden" name="cassa" id="editOiCassaValue" value="${escapeHtml(x.cassa||"")}"></div>
+  <div class="field"><label>Impianto / apparato</label><select name="impianto"><option value="">Seleziona impianto…</option>${oiImpianti.map(v=>`<option value="${v}" ${v===String(x.impianto||"").trim()?"selected":""}>${v}</option>`).join("")}${x.impianto&&!oiImpianti.includes(String(x.impianto).trim())?`<option selected value="${escapeHtml(x.impianto)}">${escapeHtml(x.impianto)}</option>`:""}</select></div>
   <div class="field"><label>Stato</label><select name="stato">${["APERTO","CHIUSO","MONITORAGGIO"].map(v=>`<option ${((String(x.stato||"APERTO").toUpperCase()===v)||(v==="MONITORAGGIO"&&String(x.stato||"").toUpperCase()==="IN LAVORAZIONE"))?"selected":""}>${v}</option>`).join("")}</select></div>
   <div class="field full"><label>Descrizione anomalia *</label><textarea name="descrizione" required>${escapeHtml(x.descrizione||"")}</textarea></div>
   <div class="field full">
@@ -3274,6 +3286,7 @@ async function editOpenItem(x){
   <div class="field"><label>Avanzamento</label><input name="avanzamento" value="${escapeHtml(x.avanzamento||"")}"></div>
   <div class="field"><label>Utente / tecnico</label><input name="utente" value="${escapeHtml(x.utente||"")}"></div>
   </div><div class="form-actions"><button type="button" class="btn" onclick="go('openitem')">Annulla</button><button class="btn primary">Salva modifiche</button></div></form></section>`;
+  updateEditOiCassaSelection();
   const workWrap=document.getElementById("oiWorkEntries");
   entries.forEach(entry=>workWrap.appendChild(oiWorkRow(entry.date,entry.text)));
   document.getElementById("oiAddWorkBtn").addEventListener("click",()=>{
@@ -3295,7 +3308,10 @@ async function editOpenItem(x){
       const text=row.querySelector(".oi-work-text").value.trim();
       if(text)workParts.push(`${date?`[${date}]`:"[Data non indicata]"}\n${text}`);
     });
-    const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:workParts.join("\n\n")||null,cassa:f.cassa.trim()||null,impianto:f.impianto.trim()||null,avanzamento:f.avanzamento.trim()||null};
+    updateEditOiCassaSelection();
+    const selectedCasse=String(document.getElementById("editOiCassaValue")?.value||"").trim();
+    if(!selectedCasse){toast("Seleziona almeno una cassa.");document.getElementById("editOiCassaPicker")?.scrollIntoView({behavior:"smooth",block:"center"});btn.disabled=false;btn.textContent="Salva modifiche";return;}
+    const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:workParts.join("\n\n")||null,cassa:selectedCasse,impianto:f.impianto.trim()||null,avanzamento:f.avanzamento.trim()||null};
     try{const cfg=getSupabaseConfig();const client=window.supabase.createClient(cfg.url,cfg.key);const {error}=await client.from("open_item").update(payload).eq("id",x.id);if(error)throw error;toast("Open Item modificato.");invalidateOpenItemsCache();go("openitem");}
     catch(err){toast("Modifica non riuscita: "+(err.message||String(err)));btn.disabled=false;btn.textContent="Salva modifiche";}
   });
