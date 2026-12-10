@@ -3092,11 +3092,10 @@ function newOpenItem(){
   <div class="field full">
     <label>Lavorazioni / interventi eseguiti</label>
     <div class="form-grid" style="grid-template-columns:minmax(150px,190px) minmax(0,1fr);gap:10px">
-      <div class="field oi-first-work-date oi-new-first-work-date"><label>Data prima lavorazione</label><input type="date" name="data_prima_lavorazione" value="${oiTodayLocal()}"></div>
-      <div class="field"><label>Descrizione intervento</label><textarea name="lavorazioni" placeholder="Inserire il primo intervento effettuato…"></textarea></div>
+      <div class="field oi-first-work-date oi-new-first-work-date"><label>Data Lavorazione</label><input type="date" name="data_prima_lavorazione" value="${oiTodayLocal()}"></div>
+      <div class="field"><label>Lavorazione</label><textarea name="lavorazioni" placeholder="Inserire il primo intervento effettuato…"></textarea></div>
     </div>
   </div>
-  <div class="field"><label>Avanzamento</label><input name="avanzamento" placeholder="Es. 0%, in attesa ricambio…"></div>
   <div class="field"><label>Utente / tecnico</label><input name="utente" placeholder="Nome tecnico (facoltativo)"></div>
   </div><div class="form-actions"><button type="button" class="btn" onclick="go('openitem')">Annulla</button><button class="btn primary" id="saveOpenItemBtn">Salva Open Item</button></div></form></section>`;
   document.getElementById("oiForm").addEventListener("submit",async e=>{
@@ -3109,7 +3108,7 @@ function newOpenItem(){
     const firstWorkText=String(f.lavorazioni||"").trim();
     const firstWorkDate=String(f.data_prima_lavorazione||oiTodayLocal()).trim();
     const firstWork=firstWorkText?`${firstWorkDate?`[${firstWorkDate}]`:"[Data non indicata]"}\\n${firstWorkText}`:null;
-    const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:firstWork,cassa:f.cassa.trim()||null,impianto:f.impianto.trim()||null,avanzamento:f.avanzamento.trim()||null};
+    const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:firstWork,cassa:f.cassa.trim()||null,impianto:f.impianto.trim()||null};
     try{
       const cfg=getSupabaseConfig();
       if(!window.supabase)throw new Error("Libreria Supabase non caricata. Controlla la connessione Internet.");
@@ -3277,13 +3276,12 @@ async function editOpenItem(x){
   <div class="field full">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap"><label style="font-weight:750">Lavorazioni / interventi</label><button type="button" class="btn" id="oiAddWorkBtn" style="color:#145fa8;border-color:#9fc8ee">＋ Aggiungi lavorazione</button></div>
     <div class="form-grid" style="grid-template-columns:minmax(150px,190px) minmax(0,1fr);gap:10px;margin-top:9px">
-      <div class="field oi-first-work-date"><label>Data prima lavorazione</label><input type="date" id="oiFirstWorkDate" value="${escapeHtml(firstWorkDate)}"></div>
-      <div class="field"><label>Prima lavorazione</label><textarea id="oiFirstWorkText" placeholder="Descrivi la prima lavorazione…" style="min-height:76px">${escapeHtml(firstWorkText)}</textarea></div>
+      <div class="field oi-first-work-date"><label>Data Lavorazione</label><input type="date" id="oiFirstWorkDate" value="${escapeHtml(firstWorkDate)}"></div>
+      <div class="field"><label>Lavorazione</label><textarea id="oiFirstWorkText" placeholder="Descrivi la prima lavorazione…" style="min-height:76px">${escapeHtml(firstWorkText)}</textarea></div>
     </div>
     <div id="oiWorkEntries"></div>
     <div class="tiny muted" style="margin-top:8px">Ogni nuova lavorazione viene salvata con la propria data. La data proposta è quella odierna e puoi modificarla.</div>
   </div>
-  <div class="field"><label>Avanzamento</label><input name="avanzamento" value="${escapeHtml(x.avanzamento||"")}"></div>
   <div class="field"><label>Utente / tecnico</label><input name="utente" value="${escapeHtml(x.utente||"")}"></div>
   </div><div class="form-actions"><button type="button" class="btn" onclick="go('openitem')">Annulla</button><button class="btn primary">Salva modifiche</button></div></form></section>`;
   updateEditOiCassaSelection();
@@ -3311,7 +3309,7 @@ async function editOpenItem(x){
     updateEditOiCassaSelection();
     const selectedCasse=String(document.getElementById("editOiCassaValue")?.value||"").trim();
     if(!selectedCasse){toast("Seleziona almeno una cassa.");document.getElementById("editOiCassaPicker")?.scrollIntoView({behavior:"smooth",block:"center"});btn.disabled=false;btn.textContent="Salva modifiche";return;}
-    const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:workParts.join("\n\n")||null,cassa:selectedCasse,impianto:f.impianto.trim()||null,avanzamento:f.avanzamento.trim()||null};
+    const payload={treno:f.treno.trim(),descrizione:f.descrizione.trim(),stato:f.stato,utente:f.utente.trim()||null,lavorazioni:workParts.join("\n\n")||null,cassa:selectedCasse,impianto:f.impianto.trim()||null};
     try{const cfg=getSupabaseConfig();const client=window.supabase.createClient(cfg.url,cfg.key);const {error}=await client.from("open_item").update(payload).eq("id",x.id);if(error)throw error;toast("Open Item modificato.");invalidateOpenItemsCache();go("openitem");}
     catch(err){toast("Modifica non riuscita: "+(err.message||String(err)));btn.disabled=false;btn.textContent="Salva modifiche";}
   });
