@@ -2109,7 +2109,9 @@ async function runDropboxPdfSearch(){
     }
     const listing=await dropboxRequest({action:"scan_list",paths:scanPaths,source:dropboxPdfSearchSource});const files=Array.isArray(listing.files)?listing.files:[];
     if(!files.length){dropboxPdfSearchStatus(`Nessun PDF individuato nelle ${Number(listing.scanned_folders||0)} cartelle selezionate. Controlla che contengano file con estensione .pdf e che la selezione sia corretta.`);return;}
-    let checked=0,found=0,skipped=0;const maxFiles=Number(listing.total||files.length);
+    let checked=0,found=0,skipped=0,totalPages=0,pagesWithText=0,pagesWithoutText=0,pdfsWithText=0,pdfsWithoutText=0;
+    const failedFiles=[],emptyTextFiles=[];
+    const maxFiles=Number(listing.total||files.length);
     dropboxPdfSearchStatus(`Trovati ${maxFiles} PDF nelle cartelle selezionate. Avvio lettura del contenuto…`);
     for(const file of files){
       if(dropboxPdfSearchCancelled)break;
@@ -2117,21 +2119,38 @@ async function runDropboxPdfSearch(){
       try{
         const buffer=await dropboxDownloadPdf(file.path,dropboxPdfSearchSource);
         const pdf=await window.pdfjsLib.getDocument({data:new Uint8Array(buffer)}).promise;
-        let fileMatches=0;
+        let fileTextPages=0;
+        totalPages+=Number(pdf.numPages||0);
         for(let pageNo=1;pageNo<=pdf.numPages;pageNo++){
           if(dropboxPdfSearchCancelled)break;
           const page=await pdf.getPage(pageNo),content=await page.getTextContent();
-          const text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ");const normalized=text.toLocaleLowerCase("it");
+          const text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim();
+          const normalized=text.toLocaleLowerCase("it");
+          if(text.length){pagesWithText++;fileTextPages++;}else{pagesWithoutText++;}
           if(terms.every(term=>normalized.includes(term))){
-            const first=terms.map(t=>normalized.indexOf(t)).sort((a,b)=>a-b)[0];const start=Math.max(0,first-100);const excerpt=(text.slice(start,Math.min(text.length,start+280))||"Testo trovato").trim();
-            dropboxPdfSearchResult({name:file.name,path:file.path,page:pageNo,query, matches:terms.reduce((n,t)=>n+(normalized.split(t).length-1),0),excerpt:"…"+excerpt+"…"});fileMatches++;found++;
+            const first=terms.map(t=>normalized.indexOf(t)).sort((a,b)=>a-b)[0];
+            const start=Math.max(0,first-100);
+            const excerpt=(text.slice(start,Math.min(text.length,start+280))||"Testo trovato").trim();
+            dropboxPdfSearchResult({name:file.name,path:file.path,page:pageNo,query,matches:terms.reduce((n,t)=>n+(normalized.split(t).length-1),0),excerpt:"…"+excerpt+"…"});
+            found++;
           }
         }
+        if(fileTextPages){pdfsWithText++;}else{pdfsWithoutText++;emptyTextFiles.push(file.name);}
         if(!pdf.numPages)skipped++;
         await pdf.destroy();
-      }catch(err){skipped++;console.warn("PDF non analizzabile:",file.name,err);}
+      }catch(err){
+        skipped++;
+        failedFiles.push(file.name+": "+(err?.message||String(err)));
+        console.warn("PDF non analizzabile:",file.name,err);
+      }
     }
-    dropboxPdfSearchStatus(dropboxPdfSearchCancelled?`Ricerca interrotta. Analizzati ${checked} PDF · ${found} pagine trovate.`:`Ricerca completata. Analizzati ${checked} PDF · ${found} pagine trovate${skipped?` · ${skipped} PDF non leggibili`:""}.`);
+    const diagnostic=`Diagnostica testo: ${pdfsWithText} PDF con testo · ${pdfsWithoutText} PDF senza testo · ${pagesWithText} pagine con testo / ${pagesWithoutText} vuote su ${totalPages}.`;
+    const failures=failedFiles.length?` Errori: ${failedFiles.slice(0,3).join(" | ")}${failedFiles.length>3?` · altri ${failedFiles.length-3}`:""}.`:"";
+    const emptyFiles=emptyTextFiles.length?` PDF senza testo: ${emptyTextFiles.slice(0,3).join(", ")}${emptyTextFiles.length>3?` · altri ${emptyTextFiles.length-3}`:""}.`:"";
+    dropboxPdfSearchStatus((dropboxPdfSearchCancelled
+      ? `Ricerca interrotta. Analizzati ${checked} PDF · ${found} pagine trovate.`
+      : `Ricerca completata. Analizzati ${checked} PDF · ${found} pagine trovate · ${skipped} PDF con errori.`)
+      + " | " + diagnostic + failures + emptyFiles);
     if(!found&&!dropboxPdfSearchCancelled){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=5;td.className="empty";td.textContent="Nessuna corrispondenza trovata nei PDF con testo selezionabile. I documenti scansionati potrebbero richiedere OCR.";tr.appendChild(td);results.appendChild(tr);if(resultsWrap)resultsWrap.style.display="block";}
   }catch(err){dropboxPdfSearchStatus("Ricerca non riuscita: "+(err.message||String(err)));}
   finally{btn.disabled=false;stop.disabled=true;}
