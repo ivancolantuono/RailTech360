@@ -2098,7 +2098,8 @@ async function runDropboxPdfSearch(){
   if(!window.pdfjsLib){dropboxPdfSearchStatus("Libreria PDF.js non caricata. Verifica la connessione Internet e ricarica la pagina.");return;}
   if(dropboxPdfSearchSource!=="catalogo"&&!dropboxOperators.length){try{await loadDropboxOperators();}catch(e){console.warn("Elenco tecnici non disponibile per WhatsApp:",e);}}
   window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
-  const terms=query.toLocaleLowerCase("it").split(/\s+/).filter(Boolean);dropboxPdfSearchCancelled=false;btn.disabled=true;stop.disabled=false;results.innerHTML="";if(resultsWrap)resultsWrap.style.display="none";
+  const normalizePdfSearch=value=>String(value||"").toLocaleLowerCase("it").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^\p{L}\p{N}]+/gu,"");
+  const terms=query.toLocaleLowerCase("it").split(/\s+/).filter(Boolean),searchTerms=terms.map(normalizePdfSearch).filter(Boolean);dropboxPdfSearchCancelled=false;btn.disabled=true;stop.disabled=false;results.innerHTML="";if(resultsWrap)resultsWrap.style.display="none";
   try{
     dropboxPdfSearchStatus("Lettura elenco PDF nella cartella selezionata…");
     const selectedPaths=selectedDropboxPdfFolders();
@@ -2125,13 +2126,13 @@ async function runDropboxPdfSearch(){
           if(dropboxPdfSearchCancelled)break;
           const page=await pdf.getPage(pageNo),content=await page.getTextContent();
           const text=content.items.map(x=>x.str||"").join(" ").replace(/\s+/g," ").trim();
-          const normalized=text.toLocaleLowerCase("it");
+          const normalized=text.toLocaleLowerCase("it"),compactText=normalizePdfSearch(text);
           if(text.length){pagesWithText++;fileTextPages++;}else{pagesWithoutText++;}
-          if(terms.every(term=>normalized.includes(term))){
-            const first=terms.map(t=>normalized.indexOf(t)).sort((a,b)=>a-b)[0];
-            const start=Math.max(0,first-100);
-            const excerpt=(text.slice(start,Math.min(text.length,start+280))||"Testo trovato").trim();
-            dropboxPdfSearchResult({name:file.name,path:file.path,page:pageNo,query,matches:terms.reduce((n,t)=>n+(normalized.split(t).length-1),0),excerpt:"…"+excerpt+"…"});
+          if(searchTerms.length&&searchTerms.every(term=>compactText.includes(term))){
+            const first=terms.map(t=>normalized.indexOf(t)).filter(i=>i>=0).sort((a,b)=>a-b)[0];
+            const start=Math.max(0,Number.isFinite(first)?first-100:0);
+            const excerpt=(text.slice(start,Math.min(text.length,start+280))||"Testo trovato (parola individuata anche dopo normalizzazione del testo PDF)").trim();
+            dropboxPdfSearchResult({name:file.name,path:file.path,page:pageNo,query,matches:searchTerms.reduce((n,t)=>n+(compactText.split(t).length-1),0),excerpt:"…"+excerpt+"…"});
             found++;
           }
         }
