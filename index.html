@@ -2141,7 +2141,13 @@ async function runDropboxPdfSearch(){
             const first=terms.map(t=>matchedText.toLocaleLowerCase("it").indexOf(t)).filter(i=>i>=0).sort((a,b)=>a-b)[0];
             const start=Math.max(0,Number.isFinite(first)?first-100:0);
             const excerpt=(matchedText.slice(start,Math.min(matchedText.length,start+280))||"Testo trovato nel contenuto PDF").trim();
-            dropboxPdfSearchResult({name:file.name,path:file.path,page:pageNo,query,matches:searchTerms.reduce((n,t)=>n+((matchedNormalized.split(t).length-1)),0),excerpt:"…"+excerpt+"…"});
+            // Pulisce solo l'estratto mostrato: sostituisce glifi non decodificati
+            // e caratteri di controllo con spazi, mantenendo parole e contesto leggibili.
+            const cleanExcerpt=excerpt
+              .replace(/[\u0000-\u001F\u007F\uFFFD\u25A0\u25A1\u25AF\u25FB-\u25FE]/g," ")
+              .replace(/\s+/g," ")
+              .trim();
+            dropboxPdfSearchResult({name:file.name,path:file.path,page:pageNo,query,matches:searchTerms.reduce((n,t)=>n+((matchedNormalized.split(t).length-1)),0),excerpt:"…"+cleanExcerpt+"…"});
             found++;
           }
         }
