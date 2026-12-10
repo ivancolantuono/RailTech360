@@ -1858,7 +1858,7 @@ function fdeGoToEvent(){
  if(!matches.length){info.textContent='Nessun evento trovato per "'+q+'". La tabella non è stata filtrata.';return}
  const details=document.querySelector(".fde-timeline-details");if(details)details.open=true;
  const first=matches[0];
- info.textContent="Trovate "+matches.length+" corrispondenze. Prima corrispondenza: "+fdeDate(first.r.timestamp)+" · "+(first.r.segnale||"")+(first.r.evento?" · "+first.r.evento:"")+". Tutte le righe restano visibili.";
+ info.textContent="Trovate "+matches.length+" corrispondenze. Prima corrispondenza: "+fdeDate(first.r.timestamp)+(first.r.evento?" · Evento: "+first.r.evento:"")+(first.r.cassa?" · Cassa: "+first.r.cassa:"")+(first.r.number?" · Numero: "+first.r.number:"")+". Tutte le righe restano visibili.";
  requestAnimationFrame(()=>{
   const row=document.querySelector('#fdeTable tr[data-fde-index="'+first.i+'"]');if(!row)return;
   row.scrollIntoView({behavior:"smooth",block:"center",inline:"nearest"});
