@@ -2432,8 +2432,8 @@ function telediagnosticaPage(){
       </div>
       <div class="td-run-controls" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
         <select id="tdRunTrain" aria-label="Seleziona treno da scansionare" style="min-width:170px">
-          <option value="ALL">Tutti i treni (101–113)</option>
-          ${Array.from({length:13},(_,i)=>`<option value="${i+101}">ETR1000 · ${i+101}</option>`).join("")}
+          <option value="ALL">Tutti i treni (101–114)</option>
+          ${Array.from({length:14},(_,i)=>`<option value="${i+101}">ETR1000 · ${i+101}</option>`).join("")}
         </select>
         <button class="btn primary" id="tdRunBtn" type="button">▶ Avvia scansione</button>
         <button class="btn" id="tdCancelRunBtn" type="button" hidden style="background:#fff1f2;border-color:#e5a1aa;color:#a51e31;font-weight:800">■ Annulla scansione</button>
@@ -2592,10 +2592,10 @@ async function loadTelediagnostica(){
 }
 function tdScanTargetLabel(run){
   const title=String(run?.display_title||run?.name||"");
-  if(run?.event==="schedule")return "Tutti i treni (101–113)";
-  if(/tutti i treni|101\s*[–-]\s*113|\bALL\b/i.test(title))
-    return "Tutti i treni (101–113)";
-  const match=title.match(/(?:solo\s*)?(?:treno|ETR1000)\s*#?\s*(10[1-9]|11[0-3])\b/i);
+  if(run?.event==="schedule")return "Tutti i treni (101–114)";
+  if(/tutti i treni|101\s*[–-]\s*114|\bALL\b/i.test(title))
+    return "Tutti i treni (101–114)";
+  const match=title.match(/(?:solo\s*)?(?:treno|ETR1000)\s*#?\s*(10[1-9]|11[0-4])\b/i);
   if(match)return `Solo treno ${match[1]}`;
   if(run?.event==="workflow_dispatch")return "Scansione manuale (treno non specificato)";
   return "Destinazione non disponibile";
@@ -2890,7 +2890,7 @@ async function loadTelediagnosticaScanStatus(){
     }
     if(latest.conclusion==="failure"&&data.failed_job){
       const failed=data.failed_job;
-      const trainMatch=String(failed.name||"").match(/\((10[1-9]|11[0-3])\)/);
+      const trainMatch=String(failed.name||"").match(/\((10[1-9]|11[0-4])\)/);
       const trainLabel=trainMatch?`treno ${trainMatch[1]}`:String(failed.name||"job");
       summary+=` · ${trainLabel}: ${failed.reason||"scansione non riuscita"}`;
     }
