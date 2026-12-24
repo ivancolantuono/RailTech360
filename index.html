@@ -2407,7 +2407,7 @@ function telediagnosticaPage(){
         </div>
         <div class="form-grid" style="display:flex;flex-direction:column;gap:12px">
           <div class="field">
-            <label for="tdFilterEventName">Nome evento contiene</label>
+            <label for="tdFilterEventName">Nome evento contiene (un solo valore)</label>
             <input id="tdFilterEventName" type="text" placeholder="Es. dia">
           </div>
           <div class="field td-description-field">
@@ -2765,9 +2765,8 @@ async function tdLoadScanFilters(){
     if(error)throw error;
     if(!data)throw new Error("Configurazione Telediagnostica non trovata.");
     const primary=tdGetPrimarySearch(data.ricerche);
-    // I campi di ricerca restano temporanei: non ripristinare automaticamente
-    // i criteri salvati quando si aggiorna o si riapre la pagina.
-    nameInput.value="";
+    // Ripristina il singolo Nome evento salvato e le descrizioni disponibili.
+    nameInput.value=String(primary?.nome_evento??"");
     descriptionInput.value="";
     if(subsystemInput)subsystemInput.value=String(primary?.sottosistema??"Trazione").trim()||"Trazione";
       window.tdSelectedDescriptions=[];
