@@ -1,12 +1,10 @@
 name: Telediagnostica Scan
 
-# Nome leggibile della singola esecuzione: viene esposto da GitHub nella proprietà display_title.
 run-name: >-
   Telediagnostica -
-  ${{ inputs.train == 'ALL' && 'Tutti i treni (101–113)' || format('Solo treno {0}', inputs.train) }}
+  ${{ inputs.train == 'ALL' && 'Tutti i treni (101–114)' || format('Solo treno {0}', inputs.train) }}
 
 on:
-  # Avvio esclusivamente manuale
   workflow_dispatch:
     inputs:
       train:
@@ -29,8 +27,8 @@ on:
           - "111"
           - "112"
           - "113"
+          - "114"
 
-# Evita scansioni sovrapposte
 concurrency:
   group: telediagnostica-scan
   cancel-in-progress: false
@@ -42,31 +40,24 @@ jobs:
   scan:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-
     strategy:
       fail-fast: false
       max-parallel: 1
-
       matrix:
-        train: ${{ fromJSON(inputs.train == 'ALL' && '["101","102","103","104","105","106","107","108","109","110","111","112","113"]' || format('["{0}"]', inputs.train)) }}
-
+        train: ${{ fromJSON(inputs.train == 'ALL' && '["101","102","103","104","105","106","107","108","109","110","111","112","113","114"]' || format('["{0}"]', inputs.train)) }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-
       - name: Install dependencies
         working-directory: bot
         run: npm install
-
       - name: Install Playwright Chromium
         working-directory: bot
         run: npx playwright install --with-deps chromium
-
       - name: Scansione Telediagnostica
         working-directory: bot
         env:
@@ -74,21 +65,15 @@ jobs:
           TELEDIA_PASSWORD: ${{ secrets.TELEDIA_PASSWORD }}
           TELEDIA_LOGIN_URL: ${{ secrets.TELEDIA_LOGIN_URL }}
           TELEDIA_FLEET_URL: ${{ secrets.TELEDIA_FLEET_URL }}
-
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
-
           TELEDIA_TRAIN: ${{ matrix.train }}
-
           FILTER_SUBSYSTEM: "Trazione"
           FILTER_DAYS: "10"
-
           HEADLESS: "true"
           SAVE_TO_SUPABASE: "true"
           SUPABASE_TABLE: "telediagnostica_eventi"
-
         run: npm run scan -- "$TELEDIA_TRAIN"
-
       - name: Upload risultati scansione
         if: always()
         uses: actions/upload-artifact@v4
